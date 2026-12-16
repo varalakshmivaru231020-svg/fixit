@@ -1,4 +1,5 @@
 import type { Review, Service } from '../../types';
+import { withCategoryContent } from '../../content';
 import { db } from '../db';
 import { slotsFor } from '../domain/bookings';
 import { findProduct } from '../domain/shop';
@@ -24,6 +25,18 @@ export function reviewsForService(serviceId: string): Review[] {
 export const catalogueHandlers = [
   route('get', '/catalogue/categories', () => db.categories.filter((c) => c.active).sort((a, b) => a.displayOrder - b.displayOrder)),
 
+  route('get', '/catalogue/categories/:id', (ctx) => {
+    const id = ctx.param('id');
+    const c = db.categories.find((x) => x.active && (x.id === id || x.slug === id));
+    if (!c) notFound('Category');
+    const areaId = ctx.query('areaId');
+    const services = sortServices(db.services.filter((s) => s.active && s.categoryId === c.id && (!areaId || s.serviceAreaIds.includes(areaId))), 'popular');
+    const ratingCount = services.reduce((n, s) => n + s.ratingCount, 0);
+    const rating = ratingCount ? Math.round((services.reduce((n, s) => n + s.rating * s.ratingCount, 0) / ratingCount) * 100) / 100 : 0;
+    const related = db.categories.filter((x) => x.active && x.id !== c.id).sort((a, b) => a.displayOrder - b.displayOrder).slice(0, 4);
+    return { category: withCategoryContent(c), services, rating, ratingCount, completedCount: services.reduce((n, s) => n + s.completedCount, 0), related };
+  }),
+
   route('get', '/catalogue/services', (ctx) => {
     let list = db.services.filter((s) => s.active);
     const categoryId = ctx.query('categoryId'); if (categoryId) list = list.filter((s) => s.categoryId === categoryId || db.categories.find((c) => c.slug === categoryId)?.id === s.categoryId);
@@ -48,7 +61,15 @@ export const catalogueHandlers = [
       recent = ids.map((id) => active.find((s) => s.id === id)).filter((s): s is Service => !!s).slice(0, 6);
     }
     if (!recent.length) recent = sortServices(active, 'newest').slice(0, 6);
-    return { popular, recommended, recent };
+    const newest = sortServices(active, 'newest').slice(0, 8);
+    const categories = db.categories.filter((c) => c.active).sort((a, b) => a.displayOrder - b.displayOrder).flatMap((category) => {
+      const own = active.filter((s) => s.categoryId === category.id);
+      if (!own.length) return [];
+      const count = own.reduce((n, s) => n + s.ratingCount, 0);
+      const rating = count ? Math.round((own.reduce((n, s) => n + s.rating * s.ratingCount, 0) / count) * 100) / 100 : 0;
+      return [{ category, rating, minPrice: Math.min(...own.map((s) => s.price)), maxPrice: Math.max(...own.map((s) => s.price)) }];
+    });
+    return { popular, recommended, recent, newest, categories };
   }),
 
   route('get', '/catalogue/banners', () => {

@@ -6,6 +6,7 @@
  */
 import type { Paginated, Review, Service } from '@fixit/api-client';
 import { slotsFor } from '../domain/bookings';
+import { categoryDetail, featuredCategories, findActiveCategory } from '../domain/catalogue';
 import { notFound, validation } from '../http/errors';
 import { route, type Ctx, type RouteDef } from '../http/route';
 import { paginate } from '../http/util';
@@ -51,6 +52,15 @@ async function reviewsForService(ctx: Ctx, serviceId: string): Promise<Paginated
 export const catalogueRoutes: RouteDef[] = [
   route('get', '/catalogue/categories', (ctx) => ctx.store.categories.find({ active: true }, { sort: 'displayOrder:asc' })),
 
+  /** A whole category page: the category with its content, its services (popular first), aggregate rating and related categories. */
+  route('get', '/catalogue/categories/:id', async (ctx) => {
+    const c = await findActiveCategory(ctx.store, ctx.param('id'));
+    if (!c) notFound('Category');
+    const areaId = ctx.query('areaId');
+    const services = sortServices(await ctx.store.services.find({ active: true, categoryId: c.id, areaIds: areaId ? { has: areaId } : undefined }), 'popular');
+    return categoryDetail(ctx.store, c, services);
+  }),
+
   route('get', '/catalogue/services', async (ctx) => {
     const where: Where = { active: true };
     const categoryId = ctx.query('categoryId');
@@ -85,7 +95,9 @@ export const catalogueRoutes: RouteDef[] = [
       recent = ids.map((id) => active.find((s) => s.id === id)).filter((s): s is Service => !!s).slice(0, 6);
     }
     if (!recent.length) recent = sortServices(active, 'newest').slice(0, 6);
-    return { popular, recommended, recent };
+    const newest = sortServices(active, 'newest').slice(0, 8);
+    const categories = featuredCategories(await ctx.store.categories.find({ active: true }, { sort: 'displayOrder:asc' }), active);
+    return { popular, recommended, recent, newest, categories };
   }),
 
   route('get', '/catalogue/banners', async (ctx) => {

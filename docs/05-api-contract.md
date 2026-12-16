@@ -63,9 +63,12 @@ Errors: 422 invalid phone/OTP; 410 expired OTP; 429; 401 bad admin credentials; 
 | Method | Path | Auth | Request | Response |
 |---|---|---|---|---|
 | GET | `/catalogue/categories` | public | - | `ServiceCategory[]` (active only, ordered) |
+| GET | `/catalogue/categories/:idOrSlug` | public | `areaId?` | `CategoryDetail`: `{ category (content fields filled with defaults), services (popular first), rating, ratingCount, completedCount, related: ServiceCategory[] }`. 404 for inactive or unknown |
 | GET | `/catalogue/services` | public | `page,pageSize,q,categoryId?,areaId?,minPrice?,maxPrice?,sort?=popular|price_asc|price_desc|rating|newest` | `Paginated<Service>` |
 | GET | `/catalogue/services/:idOrSlug` | public | - | `Service` |
-| GET | `/catalogue/featured` | public | `areaId?` | `{ popular, recommended, recent: Service[] }` |
+| GET | `/catalogue/featured` | public | `areaId?` | `{ popular, recommended, recent: Service[], newest?: Service[], categories?: FeaturedCategory[] }` (`FeaturedCategory = { category, rating, minPrice, maxPrice }`) |
+
+`ServiceCategory` carries optional page content: `highlights: string[]` (max 6), `process: { title, body }[]` (max 8), `faqs: { q, a }[]` (max 12), `warrantyNote`. Admins edit them through the category endpoints; empty or missing values fall back to platform defaults (`withCategoryContent` in `@fixit/api-client`), so clients can rely on them being present in `CategoryDetail`.
 | GET | `/catalogue/banners` | public | - | `Banner[]` (active, within schedule) |
 | GET | `/catalogue/areas` | public | - | `ServiceArea[]` |
 | GET | `/catalogue/areas/check` | public | `pincode` | `{ serviceable, area? }` |

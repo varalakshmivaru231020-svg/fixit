@@ -27,9 +27,10 @@ export function createApi(http: Http) {
     /* ---------------- Public catalogue ---------------- */
     catalogue: {
       categories: () => http.get<T.ServiceCategory[]>('/catalogue/categories'),
+      category: (idOrSlug: string, areaId?: string) => http.get<T.CategoryDetail>(`/catalogue/categories/${idOrSlug}`, { query: { areaId } }),
       services: (params: ListParams & { categoryId?: string; areaId?: string; minPrice?: number; maxPrice?: number; sort?: 'popular' | 'price_asc' | 'price_desc' | 'rating' | 'newest' }) => http.get<T.Paginated<T.Service>>('/catalogue/services', { query: params }),
       service: (idOrSlug: string) => http.get<T.Service>(`/catalogue/services/${idOrSlug}`),
-      featured: (areaId?: string) => http.get<{ popular: T.Service[]; recommended: T.Service[]; recent: T.Service[] }>('/catalogue/featured', { query: { areaId } }),
+      featured: (areaId?: string) => http.get<{ popular: T.Service[]; recommended: T.Service[]; recent: T.Service[]; newest?: T.Service[]; categories?: T.FeaturedCategory[] }>('/catalogue/featured', { query: { areaId } }),
       banners: () => http.get<T.Banner[]>('/catalogue/banners'),
       areas: () => http.get<T.ServiceArea[]>('/catalogue/areas'),
       checkArea: (pincode: string) => http.get<{ serviceable: boolean; area?: T.ServiceArea }>('/catalogue/areas/check', { query: { pincode } }),

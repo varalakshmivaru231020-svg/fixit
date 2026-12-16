@@ -25,8 +25,43 @@ export function seedCategories(): ServiceCategory[] {
   ];
   return defs.map(([id, name, iconKey, description], i) => ({
     id, name, slug: slugify(name), iconKey, imageUrl: img(id, 480, 320), description, displayOrder: i + 1, active: true, servicesCount: 0,
+    ...(CATEGORY_CONTENT[id] ?? {}),
   }));
 }
+
+/** Category-page content for the categories that need more than the defaults (see content.ts). */
+const CATEGORY_CONTENT: Record<string, Pick<ServiceCategory, 'highlights' | 'process' | 'faqs' | 'warrantyNote'>> = {
+  cat_ac: {
+    highlights: ['AC-certified technicians', 'Free gas-level check with every service', '30-day warranty on repaired parts', 'Fixed rate card, no haggling'],
+    process: [
+      { title: 'Pre-service check', body: 'The technician measures cooling and checks the gas level before touching anything.' },
+      { title: 'Diagnosis', body: 'You get a clear explanation of the fault and a quote for any part or gas needed.' },
+      { title: 'Repair or service', body: 'Work starts only after you approve the quote in the app.' },
+      { title: 'Test and clean-up', body: 'Cooling is tested again and the work area is left clean.' },
+    ],
+    faqs: [
+      { q: 'Does the technician bring a ladder?', a: 'Technicians carry their tools but not a ladder. If your outdoor unit is above reach, please arrange one.' },
+      { q: 'Is gas refill included in a service?', a: 'No. A service covers cleaning and checks. If gas is low, the technician quotes the refill separately before doing it.' },
+      { q: 'What does the warranty cover?', a: 'Repaired components are covered for 30 days. If the same fault returns, the revisit is free.' },
+    ],
+    warrantyNote: '30-day warranty on repaired components',
+  },
+  cat_cleaning: {
+    highlights: ['Trained, uniformed cleaners', 'Professional machines and eco-friendly chemicals', 'Checklist-based cleaning you can review', 'Re-clean within 24 hours if you are not happy'],
+    process: [
+      { title: 'Walk-through', body: 'The team inspects the space with you and confirms what is included.' },
+      { title: 'Dry cleaning', body: 'Dusting, cobweb removal and vacuuming of every surface.' },
+      { title: 'Wet cleaning', body: 'Machine scrubbing of floors, bathrooms and kitchen surfaces.' },
+      { title: 'Final check', body: 'You walk through the checklist with the team before they leave.' },
+    ],
+    faqs: [
+      { q: 'Do I need to provide anything?', a: 'Only water and electricity. The team brings machines, chemicals and consumables.' },
+      { q: 'How long does a deep clean take?', a: 'Two to six hours depending on the size of the home and how many people are on the team.' },
+      { q: 'What if I am not satisfied?', a: 'Tell us within 24 hours and we re-clean the areas you flag at no charge.' },
+    ],
+    warrantyNote: 'Free re-clean within 24 hours',
+  },
+};
 
 interface SvcDef { id: string; cat: string; name: string; desc: string; price: number; visit: number; duration: number; warranty?: number | null; options?: [string, number, string?][]; extra?: [string, number, boolean][]; tags?: string[] }
 

@@ -171,6 +171,7 @@ Layout: sticky top nav (logo, area picker, search, Services, Shop, Bookings, Car
 |---|---|---|---|
 | `/` | Home: area check, banners, categories, popular/recommended/recent services, how it works, FAQs | Public | Default |
 | `/services?categoryId=&areaId=&sort=&minPrice=&maxPrice=&q=` | Service catalogue with filters | Public | Nav, home categories, banners |
+| `/services/c/:slug` | Category page (rate card): category rating and jobs done, promise strip, service rows with Add buttons, sticky cart summary, how it works, FAQs, related categories | Public | Home category grid and rails, related chips |
 | `/services/:slug` | Service detail: gallery, price, options, additional charges, duration, warranty, reviews, add to cart / book now | Public | Catalogue card, search, banner |
 | `/shop?categoryId=&inStock=&q=` | Product catalogue | Public | Nav |
 | `/shop/:slug` | Product detail, stock, add to cart | Public | Shop card |

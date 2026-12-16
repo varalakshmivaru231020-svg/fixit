@@ -2,8 +2,8 @@ import * as React from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { AirVent, BadgeCheck, Bug, CalendarCheck, ChevronDown, Droplets, Hammer, Paintbrush, Plug, ShieldCheck, Sparkles, Star, UserCheck, Wrench, Zap, type LucideIcon } from 'lucide-react';
-import type { Review, Service, ServiceCategory } from '@fixit/api-client';
-import { Avatar, Card, ErrorState, Rating, Skeleton, SkeletonCard, cn, formatDate } from '@fixit/ui';
+import type { FeaturedCategory, Review, Service, ServiceCategory } from '@fixit/api-client';
+import { Avatar, Card, ErrorState, Rating, Skeleton, SkeletonCard, cn, formatDate, formatMoney } from '@fixit/ui';
 import { api } from '@/lib/api';
 import { ServiceCard } from '@/components/ServiceCard';
 
@@ -17,13 +17,37 @@ export function CategoryGrid({ categories, loading, error, onRetry }: { categori
       {loading ? Array.from({ length: 6 }).map((_, i) => <li key={i}><Skeleton className="h-28 rounded-[var(--radius-lg)]" /></li>)
         : categories?.filter((c) => c.active).sort((a, b) => a.displayOrder - b.displayOrder).map((c) => { const Icon = categoryIcon(c.iconKey); return (
           <li key={c.id}>
-            <Link to={`/services?categoryId=${c.id}`} className="flex h-full min-h-[112px] flex-col items-start justify-between gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-md outline-none focus-visible:shadow-[var(--shadow-focus)] motion-reduce:hover:translate-y-0">
+            <Link to={`/services/c/${c.slug}`} className="flex h-full min-h-[112px] flex-col items-start justify-between gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-md outline-none focus-visible:shadow-[var(--shadow-focus)] motion-reduce:hover:translate-y-0">
               <span className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-secondary-soft text-primary"><Icon className="h-5 w-5" aria-hidden /></span>
               <span><span className="block font-display text-sm font-semibold text-text">{c.name}</span><span className="block text-xs text-muted">{c.servicesCount} services</span></span>
             </Link>
           </li>
         ); })}
     </ul>
+  );
+}
+
+/** Category rails like a rate-card index: rating and the price range of each category, linking to its page. */
+export function CategoryRail({ categories, loading }: { categories?: FeaturedCategory[]; loading: boolean }) {
+  if (!loading && !categories?.length) return null;
+  return (
+    <section aria-labelledby="cat-rail" className="flex flex-col gap-4">
+      <div><h2 id="cat-rail" className="font-display text-xl font-bold text-text md:text-2xl">Browse by category</h2><p className="mt-1 text-sm text-muted">Fixed prices, shown before you book.</p></div>
+      <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 md:grid md:grid-cols-2 md:overflow-visible lg:grid-cols-4">
+        {loading ? Array.from({ length: 4 }).map((_, i) => <li key={i} className="min-w-[240px] snap-start md:min-w-0"><Skeleton className="h-28 rounded-[var(--radius-lg)]" /></li>)
+          : categories!.map(({ category: c, rating, minPrice, maxPrice }) => { const Icon = categoryIcon(c.iconKey); return (
+            <li key={c.id} className="min-w-[240px] snap-start md:min-w-0">
+              <Link to={`/services/c/${c.slug}`} className="flex h-full flex-col gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4 transition-shadow hover:shadow-md outline-none focus-visible:shadow-[var(--shadow-focus)]">
+                <div className="flex items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-secondary-soft text-primary"><Icon className="h-5 w-5" aria-hidden /></span><span className="font-display text-base font-semibold text-text">{c.name}</span></div>
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  {rating > 0 ? <Rating value={rating} /> : <span className="text-muted">New</span>}
+                  <span className="text-muted">{minPrice === maxPrice ? formatMoney(minPrice) : `${formatMoney(minPrice)} – ${formatMoney(maxPrice)}`}</span>
+                </div>
+              </Link>
+            </li>
+          ); })}
+      </ul>
+    </section>
   );
 }
 

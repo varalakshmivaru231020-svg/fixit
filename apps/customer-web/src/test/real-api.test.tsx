@@ -11,6 +11,7 @@ import { AuthFlow } from '@/features/auth/AuthFlow';
 import BookingsPage from '@/features/bookings/BookingsPage';
 import BookingDetailPage from '@/features/bookings/BookingDetailPage';
 import ServicesPage from '@/features/services/ServicesPage';
+import CategoryPage from '@/features/services/CategoryPage';
 import { renderWithProviders } from './render';
 
 let server: SpawnedApi;
@@ -77,6 +78,14 @@ describe('customer web against the real API', { timeout: 60_000 }, () => {
       renderWithProviders(<BookingDetailPage />, { route: `/bookings/${b!.id}`, path: '/bookings/:id' });
       expect(await screen.findByText(b!.reference, {}, LONG)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /try again|retry/i })).not.toBeInTheDocument();
+    });
+
+    it('category page renders the seeded AC Repair rate card with its own content', async () => {
+      renderWithProviders(<CategoryPage />, { route: '/services/c/ac-repair', path: '/services/c/:slug' });
+      expect(await screen.findByRole('heading', { name: 'AC Repair', level: 1 }, LONG)).toBeInTheDocument();
+      expect(screen.getByRole('list', { name: 'Our promises' })).toHaveTextContent('AC-certified technicians');
+      expect(screen.getAllByRole('button', { name: /add .* to cart/i }).length).toBeGreaterThan(0);
+      expect(screen.getByRole('button', { name: 'Does the technician bring a ladder?' })).toBeInTheDocument();
     });
 
     it('services catalogue lists services with links to their detail pages', async () => {

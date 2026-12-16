@@ -9,7 +9,7 @@ function fnTree<T extends Record<string, readonly string[]>>(shape: T) {
 }
 export const apiMock = fnTree({
   auth: ['requestOtp', 'verifyOtp', 'refresh', 'logout', 'me'],
-  catalogue: ['categories', 'services', 'service', 'featured', 'banners', 'areas', 'checkArea', 'slots', 'reviews', 'faqs'],
+  catalogue: ['categories', 'category', 'services', 'service', 'featured', 'banners', 'areas', 'checkArea', 'slots', 'reviews', 'faqs'],
   customer: ['profile', 'updateProfile', 'requestDeletion', 'addresses', 'createAddress', 'updateAddress', 'deleteAddress', 'notifications', 'markNotificationsRead', 'coupons', 'transactions', 'tickets', 'createTicket', 'replyTicket'],
   cart: ['get', 'addItem', 'updateItem', 'removeItem', 'applyCoupon', 'removeCoupon', 'quote'],
   bookings: ['create', 'list', 'get', 'cancel', 'reschedule', 'review', 'approveExtraWork', 'invoice', 'technicianLocation'],

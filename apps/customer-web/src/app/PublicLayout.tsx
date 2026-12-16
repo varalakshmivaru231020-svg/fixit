@@ -45,9 +45,12 @@ function Header() {
     <header className="sticky top-0 z-[50] border-b border-border bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/80">
       <Container className="flex h-16 items-center gap-3 md:gap-6">
         <Link to="/" className="shrink-0 rounded-[var(--radius-sm)] outline-none focus-visible:shadow-[var(--shadow-focus)]" aria-label="FixiT home"><Logo /></Link>
-        <button type="button" onClick={openSelector} className="hidden min-h-[44px] max-w-[240px] items-center gap-1.5 rounded-[var(--radius-md)] px-2 text-left text-sm hover:bg-surface-sunken sm:flex" aria-label={`Location: ${area ? `${area.name}, ${area.city}` : 'choose location'}. Change`}>
+        <button type="button" onClick={openSelector} className="flex min-h-[44px] max-w-[150px] items-center gap-1.5 rounded-[var(--radius-md)] px-2 text-left text-sm hover:bg-surface-sunken outline-none focus-visible:shadow-[var(--shadow-focus)] sm:max-w-[280px]" aria-label={`Serving at ${area ? `${area.name}, ${area.city}` : 'no location chosen'}. Change location`}>
           <MapPin className="h-4 w-4 shrink-0 text-secondary" aria-hidden />
-          <span className="truncate font-medium">{area ? `${area.name}, ${area.city}` : 'Choose location'}</span>
+          <span className="min-w-0 leading-tight">
+            <span className="hidden text-[11px] uppercase tracking-wide text-muted sm:block">Serving at</span>
+            <span className="block truncate font-medium">{area ? `${area.name}, ${area.city}` : 'Choose location'}</span>
+          </span>
           <ChevronDown className="h-4 w-4 shrink-0 text-subtle" aria-hidden />
         </button>
         <nav aria-label="Primary" className="ml-auto hidden items-center gap-1 lg:flex">
@@ -113,30 +116,36 @@ function Header() {
 function Footer() {
   return (
     <footer className="mt-16 border-t border-border bg-surface pb-24 md:pb-0">
-      <Container className="grid gap-8 py-10 md:grid-cols-4">
-        <div className="md:col-span-2">
+      <Container className="grid gap-8 py-10 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="sm:col-span-2">
           <Logo />
           <p className="mt-3 max-w-sm text-sm text-muted">Verified technicians for AC repair, cleaning, electrical, plumbing and more, at your door when you choose. Bengaluru first, more cities soon.</p>
-        </div>
-        <nav aria-label="Footer">
-          <p className="mb-3 text-sm font-semibold text-text">Company</p>
-          <ul className="flex flex-col gap-2 text-sm text-muted">
-            <li><Link to="/terms" className="inline-flex min-h-[44px] items-center hover:text-text md:min-h-0">Terms</Link></li>
-            <li><Link to="/privacy" className="inline-flex min-h-[44px] items-center hover:text-text md:min-h-0">Privacy</Link></li>
-            <li><Link to="/help" className="inline-flex min-h-[44px] items-center hover:text-text md:min-h-0">Support</Link></li>
-            <li><Link to="/partner" className="inline-flex min-h-[44px] items-center hover:text-text md:min-h-0">Become a partner</Link></li>
-          </ul>
-        </nav>
-        <div>
-          <p className="mb-3 text-sm font-semibold text-text">Get the app</p>
-          <div className="flex flex-col gap-2">
+          <div className="mt-5 flex flex-wrap gap-2">
             <span className="inline-flex h-11 w-40 items-center justify-center rounded-[var(--radius-md)] bg-surface-inverse text-xs font-semibold text-on-inverse" role="img" aria-label="Download on the App Store (coming soon)">App Store · soon</span>
             <span className="inline-flex h-11 w-40 items-center justify-center rounded-[var(--radius-md)] bg-surface-inverse text-xs font-semibold text-on-inverse" role="img" aria-label="Get it on Google Play (coming soon)">Google Play · soon</span>
           </div>
         </div>
+        <FooterGroup title="For customers" links={[{ to: '/services', label: 'All services' }, { to: '/shop', label: 'Shop' }, { to: '/bookings', label: 'My bookings' }, { to: '/help', label: 'Help and FAQs' }]} />
+        <FooterGroup title="For professionals" links={[{ to: '/partner', label: 'Register as a technician' }, { to: '/partner#earnings', label: 'How earnings work' }, { to: '/help', label: 'Partner support' }]} />
+        <FooterGroup title="Company" links={[{ to: '/help#contact', label: 'Contact us' }, { to: '/terms', label: 'Terms and conditions' }, { to: '/privacy', label: 'Privacy policy' }, { to: '/terms#refunds', label: 'Cancellation and refunds' }]} />
+        <div>
+          <p className="mb-3 text-sm font-semibold text-text">Serving</p>
+          <ul className="flex flex-col gap-2 text-sm text-muted"><li>Bengaluru</li><li className="text-subtle">More cities soon</li></ul>
+        </div>
       </Container>
-      <div className="border-t border-border"><Container className="py-4 text-xs text-muted">© {new Date().getFullYear()} FixiT. All rights reserved.</Container></div>
+      <div className="border-t border-border"><Container className="flex flex-col gap-1 py-4 text-xs text-muted sm:flex-row sm:items-center sm:justify-between"><span>© {new Date().getFullYear()} FixiT. All rights reserved.</span><span>Prices include GST where applicable. Listed technicians are independent professionals verified by FixiT.</span></Container></div>
     </footer>
+  );
+}
+
+function FooterGroup({ title, links }: { title: string; links: { to: string; label: string }[] }) {
+  return (
+    <nav aria-label={title}>
+      <p className="mb-3 text-sm font-semibold text-text">{title}</p>
+      <ul className="flex flex-col gap-2 text-sm text-muted">
+        {links.map((l) => <li key={l.to + l.label}><Link to={l.to} className="inline-flex min-h-[44px] items-center hover:text-text md:min-h-0">{l.label}</Link></li>)}
+      </ul>
+    </nav>
   );
 }
 

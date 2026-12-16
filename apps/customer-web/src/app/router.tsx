@@ -10,6 +10,7 @@ const PartnerPage = React.lazy(() => import('@/features/home/PartnerPage'));
 const LoginPage = React.lazy(() => import('@/features/auth/LoginPage'));
 const ServicesPage = React.lazy(() => import('@/features/services/ServicesPage'));
 const ServiceDetailPage = React.lazy(() => import('@/features/services/ServiceDetailPage'));
+const CategoryPage = React.lazy(() => import('@/features/services/CategoryPage'));
 const CartPage = React.lazy(() => import('@/features/cart/CartPage'));
 const CheckoutPage = React.lazy(() => import('@/features/cart/CheckoutPage'));
 const BookingConfirmedPage = React.lazy(() => import('@/features/cart/BookingConfirmedPage'));
@@ -42,6 +43,7 @@ export function AppRouter() {
           <Route path="login" element={<LoginPage />} />
           <Route path="partner" element={<PartnerPage />} />
           <Route path="services" element={<ServicesPage />} />
+          <Route path="services/c/:slug" element={<CategoryPage />} />
           <Route path="services/:slug" element={<ServiceDetailPage />} />
           <Route path="cart" element={<CartPage />} />
           <Route path="shop" element={<ShopPage />} />

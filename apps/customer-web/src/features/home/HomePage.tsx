@@ -8,7 +8,7 @@ import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { Container } from '@/components/Container';
 import { HeroSearch } from './HeroSearch';
 import { BannerCarousel } from './BannerCarousel';
-import { CategoryGrid, FaqSection, HowItWorks, PartnerCta, ReviewsSection, ServiceRow, TrustStrip } from './sections';
+import { CategoryGrid, CategoryRail, FaqSection, HowItWorks, PartnerCta, ReviewsSection, ServiceRow, TrustStrip } from './sections';
 
 export default function HomePage() {
   useDocumentTitle('');
@@ -47,7 +47,9 @@ export default function HomePage() {
           <CategoryGrid categories={cats.data} loading={cats.isPending} error={cats.isError} onRetry={() => void cats.refetch()} />
         </section>
         <ServiceRow title="Most booked" description="Popular with neighbours this month" services={featured.data?.popular} loading={featured.isPending} error={featured.isError} onRetry={() => void featured.refetch()} moreHref="/services?sort=popular" />
+        <CategoryRail categories={featured.data?.categories} loading={featured.isPending} />
         <ServiceRow title="Recommended for you" services={featured.data?.recommended} loading={featured.isPending} error={featured.isError} onRetry={() => void featured.refetch()} moreHref="/services?sort=rating" />
+        {(featured.isPending || (featured.data?.newest?.length ?? 0) > 0) && <ServiceRow title="New on FixiT" description="Recently added services" services={featured.data?.newest} loading={featured.isPending} error={featured.isError} onRetry={() => void featured.refetch()} moreHref="/services?sort=newest" />}
         {isAuthenticated && <ServiceRow title="Book again" description="Services you have used before" services={featured.data?.recent} loading={featured.isPending} error={featured.isError} onRetry={() => void featured.refetch()} moreHref="/bookings?tab=past" />}
         <HowItWorks />
         <ReviewsSection services={featured.data?.popular} />

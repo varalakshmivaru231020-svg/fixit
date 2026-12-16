@@ -136,7 +136,7 @@ describe('featured', () => {
     const f = await s.anon.catalogue.featured(areaId);
     expect([...f.popular, ...f.recommended, ...f.recent].every((x) => x.serviceAreaIds.includes(areaId))).toBe(true);
     const none = await s.anon.catalogue.featured('no-such-area');
-    expect(none).toEqual({ popular: [], recommended: [], recent: [] });
+    expect(none).toEqual({ popular: [], recommended: [], recent: [], newest: [], categories: [] });
   });
 
   it('shows a signed-in customer the services they booked recently', async () => {

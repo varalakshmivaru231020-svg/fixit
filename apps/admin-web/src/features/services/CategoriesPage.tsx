@@ -10,7 +10,7 @@ import { useAuth } from '@/lib/auth-store';
 import { useAppMutation } from '@/lib/mutation';
 import { PageHeader } from '@/components/PageHeader';
 import { TextField, TextareaField, SelectField } from '@/components/Fields';
-import { categorySchema, type CategoryValues } from './schemas';
+import { categoryContentFromForm, categoryContentToForm, categorySchema, type CategoryValues } from './schemas';
 
 const ICONS = ['wind', 'zap', 'droplets', 'paintbrush', 'hammer', 'sparkles', 'bug', 'tv', 'refrigerator', 'washing-machine', 'wrench', 'home'];
 const KEY = ['admin', 'catalogue', 'categories'] as const;
@@ -43,21 +43,37 @@ export default function CategoriesPage() {
 }
 
 function CategoryModal({ category, onClose }: { category?: ServiceCategory; onClose: () => void }) {
-  const form = useForm<CategoryValues>({ resolver: zodResolver(categorySchema), defaultValues: { name: category?.name ?? '', iconKey: category?.iconKey ?? 'wrench', description: category?.description ?? '', imageUrl: category?.imageUrl ?? '', active: category?.active ?? true } });
+  const form = useForm<CategoryValues>({ resolver: zodResolver(categorySchema), defaultValues: { name: category?.name ?? '', iconKey: category?.iconKey ?? 'wrench', description: category?.description ?? '', imageUrl: category?.imageUrl ?? '', active: category?.active ?? true, ...categoryContentToForm(category) } });
   const e = form.formState.errors;
   const save = useAppMutation({
-    fn: (v: CategoryValues) => category ? api.admin.catalogue.updateCategory(category.id, { ...v, imageUrl: v.imageUrl || null }) : api.admin.catalogue.createCategory({ ...v, imageUrl: v.imageUrl || null, displayOrder: 999 }),
+    fn: (v: CategoryValues) => {
+      const { highlights, process, faqs, warrantyNote } = categoryContentFromForm(v);
+      const base = { name: v.name, iconKey: v.iconKey, description: v.description, imageUrl: v.imageUrl || null, active: v.active, highlights, process, faqs, warrantyNote };
+      return category ? api.admin.catalogue.updateCategory(category.id, base) : api.admin.catalogue.createCategory({ ...base, displayOrder: 999 });
+    },
     success: (c) => `${c.name} saved`, invalidate: [KEY], onSuccess: onClose,
+  });
+  const submit = form.handleSubmit((v) => {
+    const parsed = categoryContentFromForm(v);
+    if (parsed.error) { form.setError(parsed.error.field, { message: parsed.error.message }); return; }
+    save.mutate(v);
   });
   return (
     <Modal open onOpenChange={(o) => !o && onClose()} title={category ? `Edit ${category.name}` : 'New category'} locked={save.isPending}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button form="cat-form" type="submit" loading={save.isPending}>{category ? 'Save' : 'Create'}</Button></>}>
-      <form id="cat-form" noValidate onSubmit={form.handleSubmit((v) => save.mutate(v))} className="flex flex-col gap-4">
+      <form id="cat-form" noValidate onSubmit={submit} className="flex flex-col gap-4">
         <TextField label="Name" required error={e.name?.message} {...form.register('name')} />
         <SelectField label="Icon" required options={ICONS.map((i) => ({ value: i, label: i }))} error={e.iconKey?.message} {...form.register('iconKey')} />
         <TextField label="Image URL (optional)" type="url" error={e.imageUrl?.message} {...form.register('imageUrl')} />
         <TextareaField label="Description (optional)" rows={2} error={e.description?.message} {...form.register('description')} />
         <Controller control={form.control} name="active" render={({ field }) => <Switch label="Active" checked={field.value} onCheckedChange={field.onChange} />} />
+        <fieldset className="flex flex-col gap-4 rounded-[var(--radius-md)] border border-border p-4">
+          <legend className="px-1 text-sm font-semibold">Category page content <span className="font-normal text-muted">(leave empty to use the platform defaults)</span></legend>
+          <TextareaField label="Highlights" hint="One per line, up to 6. Shown as the promise strip at the top of the category page." rows={3} error={e.highlights?.message} {...form.register('highlights')} />
+          <TextareaField label="How it works" hint='One step per line as "Title: description", up to 8.' rows={4} error={e.process?.message} {...form.register('process')} />
+          <TextareaField label="FAQs" hint='One per line as "Question? | Answer", up to 12.' rows={4} error={e.faqs?.message} {...form.register('faqs')} />
+          <TextField label="Warranty note" hint="Short line shown next to the rating, e.g. 30-day warranty on repaired components." error={e.warrantyNote?.message} {...form.register('warrantyNote')} />
+        </fieldset>
       </form>
     </Modal>
   );

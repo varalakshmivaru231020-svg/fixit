@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Banner, CommissionRule, Coupon, Service, ServiceArea, ServiceCategory } from '@fixit/api-client';
 import { audit, requireAdmin } from '../auth/guards';
+import { cleanCategoryContent } from '../domain/catalogue';
 import { conflict, notFound, validation } from '../http/errors';
 import { route, type RouteDef } from '../http/route';
 import { nowIso, paginate, slugify, uid } from '../http/util';
@@ -149,13 +150,16 @@ export const adminCatalogueRoutes: RouteDef[] = [
 
   route('post', '/admin/catalogue/categories', async (ctx) => {
     const admin = await requireAdmin(ctx, 'services:create');
-    const data = pickFields(await ctx.body<Input>(), { name: 'string', iconKey: 'string', imageUrl: 'string?', description: 'string', displayOrder: 'number', active: 'boolean' }) as Partial<ServiceCategory>;
+    const body = await ctx.body<Input>();
+    const data = pickFields(body, { name: 'string', iconKey: 'string', imageUrl: 'string?', description: 'string', displayOrder: 'number', active: 'boolean' }) as Partial<ServiceCategory>;
     if (!data.name?.trim()) validation('Name is required', { name: ['Required'] });
     if (!data.iconKey?.trim()) validation('Pick an icon', { iconKey: ['Required'] });
+    const content = cleanCategoryContent(body);
     const existing = await ctx.store.categories.all();
     const c: ServiceCategory = {
       id: uid('cat'), name: data.name.trim(), slug: uniqueSlug(data.name, new Set(existing.map((x) => x.slug))), iconKey: data.iconKey, imageUrl: data.imageUrl ?? null,
       ...(data.description !== undefined ? { description: data.description } : {}), displayOrder: data.displayOrder ?? existing.length + 1, active: data.active ?? true, servicesCount: 0,
+      ...content,
     };
     ctx.store.categories.add(c);
     audit(ctx, admin, 'category.create', 'ServiceCategory', c.id, `Created category ${c.name}`);
@@ -177,7 +181,8 @@ export const adminCatalogueRoutes: RouteDef[] = [
     const admin = await requireAdmin(ctx, 'services:edit');
     const c = await ctx.store.categories.get(ctx.param('id'));
     if (!c) notFound('Category');
-    const data = pickFields(await ctx.body<Input>(), { name: 'string', slug: 'string', iconKey: 'string', imageUrl: 'string?', description: 'string', displayOrder: 'number', active: 'boolean' }) as Partial<ServiceCategory>;
+    const body = await ctx.body<Input>();
+    const data = { ...pickFields(body, { name: 'string', slug: 'string', iconKey: 'string', imageUrl: 'string?', description: 'string', displayOrder: 'number', active: 'boolean' }), ...cleanCategoryContent(body) } as Partial<ServiceCategory>;
     if (data.name !== undefined) { data.name = data.name.trim(); if (!data.name) validation('Name is required', { name: ['Required'] }); }
     if (data.iconKey !== undefined && !data.iconKey.trim()) validation('Pick an icon', { iconKey: ['Required'] });
     if (data.slug !== undefined) {

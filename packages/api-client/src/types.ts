@@ -35,7 +35,20 @@ export interface AdminUser { id: Id; name: string; email: string; role: AdminRol
 export interface Session { accessToken: string; refreshToken: string; expiresAt: ISODate }
 
 /* ---------- Catalogue ---------- */
-export interface ServiceCategory { id: Id; name: string; slug: string; iconKey: string; imageUrl?: string | null; description?: string; displayOrder: number; active: boolean; servicesCount: number }
+/** One step of a category's "how it works" explanation. */
+export interface CategoryStep { title: string; body: string }
+export interface ServiceCategory {
+  id: Id; name: string; slug: string; iconKey: string; imageUrl?: string | null; description?: string; displayOrder: number; active: boolean; servicesCount: number;
+  /** Category-page content, all optional: the server fills sensible defaults when they are missing (see `withCategoryContent`). */
+  highlights?: string[];
+  process?: CategoryStep[];
+  faqs?: { q: string; a: string }[];
+  warrantyNote?: string | null;
+}
+/** GET /catalogue/categories/:idOrSlug: a category page in one call. */
+export interface CategoryDetail { category: ServiceCategory; services: Service[]; rating: number; ratingCount: number; completedCount: number; related: ServiceCategory[] }
+/** A category rail on the home page. */
+export interface FeaturedCategory { category: ServiceCategory; rating: number; minPrice: Paise; maxPrice: Paise }
 export interface ServiceOption { id: Id; name: string; price: Paise; description?: string }
 export interface Service {
   id: Id; categoryId: Id; categoryName: string; name: string; slug: string; description: string; images: string[];
