@@ -15,10 +15,20 @@ export interface Database extends Queryable {
   kind: 'postgres' | 'pglite';
 }
 
-export function createPostgres(url: string): Database {
+export interface PostgresOptions {
+  /** Confine every connection to this schema (search_path). Tests use one schema per file so they can share a server. */
+  schema?: string;
+}
+
+export function createPostgres(url: string, opts: PostgresOptions = {}): Database {
   // int8 (bigint) values used here are paise totals and counters, all far below 2^53.
   pg.types.setTypeParser(20, (v) => Number(v));
-  const pool = new pg.Pool({ connectionString: url, max: Number(process.env.PG_POOL_MAX ?? 10) });
+  if (opts.schema && !/^[a-z_][a-z0-9_]*$/.test(opts.schema)) throw new Error(`Invalid schema name: ${opts.schema}`);
+  const pool = new pg.Pool({
+    connectionString: url,
+    max: Number(process.env.PG_POOL_MAX ?? 10),
+    ...(opts.schema ? { options: `-c search_path=${opts.schema}` } : {}),
+  });
   const wrap = (c: { query: (sql: string, params?: unknown[]) => Promise<pg.QueryResult> }): Queryable => ({
     async query<R>(sql: string, params?: unknown[]) {
       const res = await c.query(sql, params);

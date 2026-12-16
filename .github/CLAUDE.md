@@ -4,7 +4,7 @@ Instructions for working on the pipeline: `.github/workflows/`, anything else un
 
 ## Current state (checked 2026-12-16)
 
-- **One workflow, `workflows/ci.yml`.** It runs the gate below on pull requests, pushes to `main` and manual dispatch. Two jobs: `web-and-api` (install, typecheck, test, build, bundle check, upload `dist` folders) and `flutter` (matrix over both apps: pub get, analyze, test, build bundle). Every step was run on a fresh clone before the workflow was added.
+- **One workflow, `workflows/ci.yml`.** It runs the gate below on pull requests, pushes to `main` and manual dispatch. Four jobs: `web-and-api` (install, typecheck, test, build, bundle check, upload `dist` folders), `flutter` (matrix over both apps: pub get, analyze, test, build bundle), `api-postgres` (the API suite against a PostgreSQL 16 service container) and `api-container` (builds `deploy/api.Dockerfile`, bootstraps an empty PostgreSQL, starts the image with production settings, signs in as the bootstrapped admin, and checks that a second bootstrap is refused). The first two were run on a fresh clone before being added; the last two can only run in CI, because the development machine has neither PostgreSQL nor Docker.
 - The repository is on GitHub at `varalakshmivaru231020-svg/fixit`, default branch `main`. CI is not yet a required status check on `main`; branch protection is set in the GitHub UI.
 - **Nothing is deployed.** Hosting (D-03) and the production database (D-01) are still open in `docs/07-decisions-log.md`, so CD has no target. Do not add deploy jobs until the user has chosen these.
 
@@ -22,6 +22,10 @@ These are the checks a change must pass. Timings are from a local Windows run.
 | Flutter analyze | `flutter analyze --no-fatal-infos` in each app | passes. Plain `flutter analyze` exits 1 on 6 (customer) and 4 (provider) info-level notes | ~5 s |
 | Flutter tests | `flutter test` in each app | passes | - |
 | Flutter compile | `flutter build bundle` in each app | passes | - |
+| API tests on PostgreSQL | `TEST_DATABASE_URL=postgres://... pnpm --filter @fixit/api test` | CI only (job `api-postgres`) | - |
+| API container | `docker build -f deploy/api.Dockerfile .`, then bootstrap, start and sign in | CI only (job `api-container`) | - |
+
+The test helper (`apps/api/test/helpers.ts`, `openTestDatabase`) gives each test file its own schema when `TEST_DATABASE_URL` is set, so the files still run in parallel on one server.
 
 Flutter apps: `apps/customer-app`, `apps/provider-app`. The first `flutter` run on a cold machine took ~5 min; later runs took under a minute. Both apps gitignore `pubspec.lock`, so CI resolves packages fresh each run. Committing the lock files would make runs reproducible.
 
@@ -49,10 +53,11 @@ Leave lint out of CI until ESLint is set up (add `eslint`, `typescript-eslint` a
 
 1. `web-and-api` (ubuntu): checkout, pnpm, Node 24 with pnpm store cache, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm build`, the production-bundle check below, then upload both `dist` folders as the `web-dist` artifact (kept 7 days).
 2. `flutter` (ubuntu, matrix over the two apps, `fail-fast: false`): Flutter 3.44.1 with cache, `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test`, `flutter build bundle`.
-3. Triggers: pull requests, pushes to `main`, manual dispatch. The `concurrency` group cancels superseded pull-request runs; runs on `main` always finish.
+3. `api-postgres` (ubuntu, `postgres:16-alpine` service with a health check): install, then `pnpm --filter @fixit/api test` with `TEST_DATABASE_URL` pointing at the service.
+4. `api-container` (ubuntu, same service): `docker build`, bootstrap run with `--network host` so the container reaches the service on `localhost`, start the image, poll `/health`, `POST /auth/admin/login`, then a second bootstrap that must fail. The job's `JWT_SECRET` and admin password are CI-only literals, not secrets; nothing outside the runner ever sees them.
+5. Triggers: pull requests, pushes to `main`, manual dispatch. The `concurrency` group cancels superseded pull-request runs; runs on `main` always finish.
 
 Worth adding later:
-- A job that runs the API tests against a real PostgreSQL service container. Row versioning and locking have only been tested on PGlite's single connection (`apps/api/README.md`, "Not verified"). This needs a way to point the test helper at `DATABASE_URL`, which does not exist yet.
 - `pnpm audit --audit-level high` and `flutter pub outdated`, as listed in `docs/06-testing.md` section 8.
 
 ## Production bundle check

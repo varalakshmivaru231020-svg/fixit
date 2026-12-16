@@ -21,7 +21,7 @@ Do not pick a provider, create cloud resources, or write provider-specific confi
 |---|---|---|---|
 | `apps/customer-web` | Static SPA | `pnpm --filter @fixit/customer-web build` | `apps/customer-web/dist` |
 | `apps/admin-web` | Static SPA | `pnpm --filter @fixit/admin-web build` | `apps/admin-web/dist` |
-| `apps/api` | Node service | none (runs TypeScript through `tsx`) | `pnpm --filter @fixit/api start` |
+| `apps/api` | Node service | `docker build -f deploy/api.Dockerfile .` (no compile step; `tsx` runs the TypeScript) | container `CMD`, or `pnpm --filter @fixit/api start` |
 | `apps/customer-app`, `apps/provider-app` | Mobile apps | not yet possible | see "Mobile apps" below |
 
 ## Web apps (SPAs)
@@ -37,7 +37,17 @@ Do not pick a provider, create cloud resources, or write provider-specific confi
 
 ## API (`apps/api`)
 
-**Process.** Run Node 20 or later from the repo root with the workspace installed. The API imports `@fixit/api-client` as TypeScript source, and `tsx` is a runtime dependency. `pnpm install --frozen-lockfile --filter @fixit/api...` installs only what the API needs. That command is untested. Test it in the first container build. `src/server.ts` handles `SIGTERM` and closes cleanly. It sets `TZ=Asia/Kolkata` unless `TZ` is already set, and slot days and "today" metrics depend on that.
+**Process.** `deploy/api.Dockerfile` is the supported way to run it: Node 24 Alpine, `pnpm install --frozen-lockfile --filter @fixit/api... --prod` (installs only the API's and the contract package's dependencies; the `.dockerignore` keeps the other workspace members' `package.json` files because the frozen lockfile lists them), non-root `node` user, `HEALTHCHECK` on `/health`, uploads at `/data/uploads` (declare a volume). The CI job `api-container` builds this image on every change, bootstraps an empty PostgreSQL, starts the container with production settings and signs in. Without Docker: Node 20 or later from the repo root with the workspace installed, `pnpm --filter @fixit/api start`. `src/server.ts` handles `SIGTERM` and closes cleanly. It sets `TZ=Asia/Kolkata` unless `TZ` is already set, and slot days and "today" metrics depend on that.
+
+**First start of a new database.** Run the bootstrap command once, against the same `DATABASE_URL` and with the same production variables as the server:
+
+```bash
+docker run --rm -e NODE_ENV=production -e DATABASE_URL=... -e JWT_SECRET=... -e OTP_MODE=sms \
+  -e BOOTSTRAP_ADMIN_EMAIL=... -e BOOTSTRAP_ADMIN_PASSWORD=... -e BOOTSTRAP_ADMIN_NAME=... \
+  fixit-api node node_modules/tsx/dist/cli.mjs src/bootstrap-cli.ts
+```
+
+It creates the role definitions, default settings, FAQ copy and one SUPER_ADMIN with those credentials (password at least 12 characters, not the demo password), and exits non-zero without changing anything if an admin already exists. Then the admin completes Settings > Business and invites colleagues. Pass the password through the platform's secret store, not a shell history.
 
 **Health.** `GET /health` returns `{ status: 'ok', database }`, or 503 when the database is unreachable. The route is not rate-limited. Use it for load balancer and container health checks.
 
@@ -72,7 +82,7 @@ Do not pick a provider, create cloud resources, or write provider-specific confi
 These must be resolved before real customers use it. Raise them with the user instead of working around them:
 
 - **No SMS provider.** With `OTP_MODE=sms` the OTP is written to the log, not sent, so customers and technicians cannot sign in (D-04).
-- **No first admin.** Without the seed, a production database has no admin account, and there is no bootstrap command. Do **not** use the demo seed for this. It creates `admin@fixit.in` / `Admin@123` and other publicly documented accounts. A bootstrap command that reads credentials from the environment is needed.
+- **Never use the demo seed for a real database.** It creates `admin@fixit.in` / `Admin@123` and other publicly documented accounts. Use the bootstrap command above (added 2026-12-16).
 - **No real payment gateway.** Only the mock exists, so online payment must stay off (pay after service only) until D-02 is decided and implemented.
 - Email, push notifications and object storage are stubs (`apps/api/src/services`).
 - The behaviour gaps listed under "Known limitations" in `apps/api/README.md`, especially unpaid-booking expiry (D-18) and refunds.
@@ -91,7 +101,7 @@ These must be resolved before real customers use it. Raise them with the user in
 ## Rules for Claude
 
 - Deploying, creating or changing cloud resources, editing DNS, rotating secrets and running commands against a non-local database are outward-facing. Ask the user each time. An earlier approval does not carry over to the next deploy.
-- Never run `seed` (without `--reproject`) against a staging or production database. The seed CLI has no production guard. Run `--reproject` only with the user's approval.
+- Never run `seed` (without `--reproject`) against a staging or production database. The seed CLI has no production guard. Run `--reproject` only with the user's approval. The bootstrap command is the only way to initialise a real database, and it is safe to run by mistake: it refuses when an admin exists.
 - Never commit secrets, `.env` files or generated credentials. Never print secret values in logs or replies.
 - Never weaken the production configuration checks in `apps/api/src/config.ts` to make a deploy start. Fix the configuration instead.
 - Keep this file current. When a decision is made or a blocker is fixed, update the tables above.

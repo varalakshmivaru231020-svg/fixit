@@ -595,7 +595,7 @@ Why this shape:
 
 | Gap | Effect | Where tracked |
 |---|---|---|
-| Backend not deployed | It runs locally only; no hosting or production database chosen | D-01, D-03 |
+| Backend not deployed | A container image (`deploy/api.Dockerfile`) and a first-start command (`pnpm --filter @fixit/api bootstrap`) exist and are exercised in CI, but no hosting or production database service has been chosen | D-01, D-03 |
 | Backend limitations | Carried-over mock behaviours around payments, slots and payouts | `apps/api/README.md` |
 | Apps not run against the API | Web and mobile clients are untested against the real server | - |
 | No Android or iOS project folders | Mobile apps compile but have not run on a device | App READMEs |
@@ -612,5 +612,5 @@ Why this shape:
 1. Run the web apps and then the mobile apps against `apps/api` and fix what surfaces.
 2. Decide the open items in `apps/api/README.md`, starting with unpaid-booking expiry and refunds.
 3. Integrate the payment gateway and push notifications behind the existing service interfaces.
-4. Extend CI with API tests against a real PostgreSQL service and, later, browser and device end-to-end flows.
+4. Add browser and device end-to-end flows to CI.
 5. Consider generating Dart models from the TypeScript contract or an OpenAPI file to remove the hand-mirroring.

@@ -97,3 +97,104 @@ jobs:
       # analyze alone misses package-level compile failures.
       - name: Compile
         run: flutter build bundle
+
+  # The default job runs the API tests on embedded PGlite (single connection). This one runs the
+  # same suite against a real multi-connection PostgreSQL, where row versioning and locking matter.
+  api-postgres:
+    name: API tests on PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: fixit
+          POSTGRES_PASSWORD: fixit
+          POSTGRES_DB: fixit_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U fixit -d fixit_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Test against PostgreSQL
+        run: pnpm --filter @fixit/api test
+        env:
+          TEST_DATABASE_URL: postgres://fixit:fixit@localhost:5432/fixit_test
+
+  # Builds the production image, initialises an empty PostgreSQL with the bootstrap command, starts
+  # the container with production settings, and signs in as the bootstrapped admin.
+  api-container:
+    name: API container
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: fixit
+          POSTGRES_PASSWORD: fixit
+          POSTGRES_DB: fixit
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U fixit -d fixit"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # CI-only values; the image refuses to start without them. Not secrets.
+      DATABASE_URL: postgres://fixit:fixit@localhost:5432/fixit
+      JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else-0123456789
+      OTP_MODE: sms
+      CORS_ORIGINS: http://localhost:5174
+      PUBLIC_URL: http://localhost:3000
+      BOOTSTRAP_ADMIN_EMAIL: ops@example.com
+      BOOTSTRAP_ADMIN_PASSWORD: Ci-Bootstrap-Passw0rd-2026
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build image
+        run: docker build -f deploy/api.Dockerfile -t fixit-api .
+      - name: Bootstrap the empty database
+        run: >-
+          docker run --rm --network host
+          -e NODE_ENV=production -e DATABASE_URL -e JWT_SECRET -e OTP_MODE -e CORS_ORIGINS -e PUBLIC_URL
+          -e BOOTSTRAP_ADMIN_EMAIL -e BOOTSTRAP_ADMIN_PASSWORD
+          fixit-api node node_modules/tsx/dist/cli.mjs src/bootstrap-cli.ts
+      - name: Start the API
+        run: >-
+          docker run -d --name api --network host
+          -e NODE_ENV=production -e DATABASE_URL -e JWT_SECRET -e OTP_MODE -e CORS_ORIGINS -e PUBLIC_URL
+          fixit-api
+      - name: Health and admin sign-in
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/health; then ok=1; break; fi
+            sleep 1
+          done
+          if [ -z "$ok" ]; then echo "::error::API did not become healthy"; docker logs api; exit 1; fi
+          echo
+          body=$(curl -fsS -X POST http://localhost:3000/api/v1/auth/admin/login \
+            -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$BOOTSTRAP_ADMIN_EMAIL\",\"password\":\"$BOOTSTRAP_ADMIN_PASSWORD\"}")
+          echo "$body" | grep -q '"accessToken"' || { echo "::error::Admin sign-in failed: $body"; docker logs api; exit 1; }
+          echo "Admin sign-in succeeded"
+      - name: Bootstrap refuses to run twice
+        run: |
+          if docker run --rm --network host \
+               -e NODE_ENV=production -e DATABASE_URL -e JWT_SECRET -e OTP_MODE -e CORS_ORIGINS -e PUBLIC_URL \
+               -e BOOTSTRAP_ADMIN_EMAIL -e BOOTSTRAP_ADMIN_PASSWORD \
+               fixit-api node node_modules/tsx/dist/cli.mjs src/bootstrap-cli.ts; then
+            echo "::error::Second bootstrap should have failed"; exit 1
+          fi
+      - name: Container logs
+        if: always()
+        run: docker logs api || true

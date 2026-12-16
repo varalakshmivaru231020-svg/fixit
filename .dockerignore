@@ -1,0 +1,28 @@
+# Context for deploy/api.Dockerfile: the API, the contract package, and every workspace member's
+# package.json (pnpm's frozen lockfile lists all of them). Everything else stays out.
+.git
+.github
+docs
+deploy
+README.md
+**/node_modules
+**/dist
+**/build
+**/coverage
+**/.dart_tool
+**/.env
+**/.env.*
+!**/.env.example
+apps/api/var
+
+apps/customer-app
+apps/provider-app
+
+apps/admin-web/**
+!apps/admin-web/package.json
+apps/customer-web/**
+!apps/customer-web/package.json
+packages/ui/**
+!packages/ui/package.json
+packages/design-tokens/**
+!packages/design-tokens/package.json

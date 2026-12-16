@@ -8,6 +8,12 @@ import { seedAddresses, seedAdminUsers, seedCustomers, seedRoles, seedTechnician
 import { seedBookings } from './seed/bookings';
 import { seedOrders, seedProductCategories, seedProducts, type StockHistoryEntry } from './seed/shop';
 import { seedAuditLogs, seedComplaints, seedNotifications, seedSettings, seedTickets } from './seed/misc';
+
+// Reference data that is not demo data: the role/permission matrix, default settings and FAQ copy.
+// apps/api uses these to initialise an empty production database (src/bootstrap.ts).
+export { ROLE_PERMISSIONS, seedRoles } from './seed/users';
+export { seedSettings } from './seed/misc';
+export { FAQS } from './seed/catalogue';
 import { clearIdempotencyCache, createRng } from './util';
 
 export interface OtpRequest { id: string; phone: string; audience: 'CUSTOMER' | 'TECHNICIAN'; attempts: number; createdAt: number; verified: boolean }

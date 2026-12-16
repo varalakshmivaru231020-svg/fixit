@@ -15,6 +15,8 @@ pnpm --filter @fixit/api typecheck
 
 On first start in development the database is empty, so the demo data is loaded automatically. It is the same data as the frontend mock.
 
+Tests run on an in-memory PGlite by default. Set `TEST_DATABASE_URL=postgres://user:pass@host:5432/db` to run the same suite against a PostgreSQL server; each test file gets its own schema, dropped afterwards. CI does this on PostgreSQL 16 (job `api-postgres`).
+
 | Login | Value |
 |---|---|
 | Admin | `admin@fixit.in` / `Admin@123` (one account per role: `<role>@fixit.in`) |
@@ -31,6 +33,21 @@ Local data lives in `apps/api/var/` (database in `var/pgdata`, uploads in `var/u
 - **Technician app:** `flutter run --dart-define=FIXIT_API_BASE_URL=http://10.0.2.2:3000/api/v1`
 
 `10.0.2.2` is the Android emulator's address for the host machine. Use the machine's LAN address for a physical phone.
+
+## First start of a real database
+
+The demo seed must never reach staging or production: its admin logins are public. Initialise an empty database with the bootstrap command instead. It writes the role definitions, default settings (business details blank, policies at the mock's defaults), the FAQ copy and one SUPER_ADMIN, and refuses to run if any admin already exists.
+
+```bash
+BOOTSTRAP_ADMIN_EMAIL=you@company.in \
+BOOTSTRAP_ADMIN_PASSWORD='at least 12 characters' \
+BOOTSTRAP_ADMIN_NAME='Your name' \
+pnpm --filter @fixit/api bootstrap
+```
+
+It reads the same environment as the server, so in production `DATABASE_URL`, `JWT_SECRET` and `OTP_MODE=sms` must be set too. Afterwards sign in to the admin panel, complete Settings > Business, and invite the other admins from Roles. MFA is off for the bootstrapped account because the contract has no enrolment endpoint yet.
+
+A production container image is defined in `deploy/api.Dockerfile` (build from the repository root). `deploy/CLAUDE.md` has the runtime details.
 
 ## Configuration
 

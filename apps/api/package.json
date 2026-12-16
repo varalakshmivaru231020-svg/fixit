@@ -8,6 +8,7 @@
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
     "seed": "tsx src/seed-cli.ts",
+    "bootstrap": "tsx src/bootstrap-cli.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

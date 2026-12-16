@@ -3,9 +3,11 @@
  * with the demo seed, and talks to it through the frontends' own typed client, so every test also
  * checks the server against the contract in packages/api-client/src/endpoints.ts.
  */
+import { randomBytes } from 'node:crypto';
+import pg from 'pg';
 import { createApi, createHttp, HttpError, type Api } from '@fixit/api-client';
 import { buildApp, type BuiltApp } from '../src/app';
-import { createPglite } from '../src/db/driver';
+import { createPglite, createPostgres, type Database } from '../src/db/driver';
 import { migrate } from '../src/db/schema';
 import { seedDatabase, SEED_ADMIN_PASSWORD } from '../src/seed';
 import { MockGateway } from '../src/services';
@@ -34,8 +36,23 @@ export interface TestServer {
 /** Phone numbers of seeded demo users (see packages/api-client/src/mock/index.ts). */
 export const SEED = { customerPhone: '9876543210', technicianPhone: '9876501234', otp: '123456', adminPassword: SEED_ADMIN_PASSWORD };
 
+/**
+ * Fresh, empty database for one test file. Default: in-memory PGlite. With TEST_DATABASE_URL set
+ * (CI does this against a PostgreSQL service), a throwaway schema on that server, dropped on close,
+ * so files still run in parallel without seeing each other's rows.
+ */
+export async function openTestDatabase(): Promise<Database> {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url) return createPglite('memory://');
+  const schema = `test_${randomBytes(6).toString('hex')}`;
+  const run = async (sql: string) => { const c = new pg.Client({ connectionString: url }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };
+  await run(`CREATE SCHEMA ${schema}`);
+  const db = createPostgres(url, { schema });
+  return { ...db, async close() { await db.close(); await run(`DROP SCHEMA ${schema} CASCADE`); } };
+}
+
 export async function startTestServer(): Promise<TestServer> {
-  const db = await createPglite('memory://');
+  const db = await openTestDatabase();
   await migrate(db);
   await seedDatabase(db, { env: 'test' });
   const built = await buildApp({ db, config: { env: 'test', seedOnEmpty: false, runJobs: false, logLevel: 'silent', otpMode: 'fixed', publicUrl: 'http://127.0.0.1' } });
