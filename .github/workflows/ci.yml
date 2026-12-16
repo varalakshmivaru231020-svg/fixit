@@ -1,0 +1,99 @@
+# Quality gate for the FixiT monorepo. See .github/CLAUDE.md for what each step covers and why.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run. Runs on main always finish,
+# so every commit on main has a result.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  web-and-api:
+    name: Web apps, API and packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      # No version input: pnpm comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      # API tests run on embedded PGlite in memory; no database service is needed.
+      - name: Test
+        run: pnpm test
+
+      - name: Build web apps
+        run: pnpm build
+
+      # The in-browser mock must never reach a production bundle (docs/06-testing.md section 8).
+      # String literals survive minification, so look for ones only the mock and MSW contain.
+      - name: Check production bundles contain no mock code
+        run: |
+          if grep -l -E 'Admin@123|\[MSW\]' apps/admin-web/dist/assets/*.js apps/customer-web/dist/assets/*.js; then
+            echo "::error::Mock API code found in the production bundles listed above."
+            exit 1
+          fi
+
+      - name: Upload web builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: |
+            apps/admin-web/dist
+            apps/customer-web/dist
+          retention-days: 7
+
+  flutter:
+    name: Flutter (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [customer-app, provider-app]
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # Pinned exactly: intl ^0.20.2 and lucide_icons_flutter ^4.0.5 need this SDK.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.1
+          cache: true
+
+      - name: Get packages
+        run: flutter pub get
+
+      # Info-level lints are reported but do not fail the build; warnings and errors do.
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
+
+      # analyze alone misses package-level compile failures.
+      - name: Compile
+        run: flutter build bundle

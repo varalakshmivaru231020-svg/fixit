@@ -4,9 +4,9 @@ Instructions for working on the pipeline: `.github/workflows/`, anything else un
 
 ## Current state (checked 2026-12-16)
 
-- **No pipeline exists.** `.github/workflows/` is empty. The repository is on GitHub at `varalakshmivaru231020-svg/fixit`, default branch `main`. `docs/08-architecture.md` section 12 lists "no CI pipeline" as a known gap.
+- **One workflow, `workflows/ci.yml`.** It runs the gate below on pull requests, pushes to `main` and manual dispatch. Two jobs: `web-and-api` (install, typecheck, test, build, bundle check, upload `dist` folders) and `flutter` (matrix over both apps: pub get, analyze, test, build bundle). Every step was run on a fresh clone before the workflow was added.
+- The repository is on GitHub at `varalakshmivaru231020-svg/fixit`, default branch `main`. CI is not yet a required status check on `main`; branch protection is set in the GitHub UI.
 - **Nothing is deployed.** Hosting (D-03) and the production database (D-01) are still open in `docs/07-decisions-log.md`, so CD has no target. Do not add deploy jobs until the user has chosen these.
-- These folders assume GitHub Actions. If the repository ends up on another host, move this file next to that host's pipeline config.
 
 ## The gate
 
@@ -23,15 +23,17 @@ These are the checks a change must pass. Timings are from a local Windows run.
 | Flutter tests | `flutter test` in each app | passes | - |
 | Flutter compile | `flutter build bundle` in each app | passes | - |
 
-Flutter apps: `apps/customer-app`, `apps/provider-app`. The first `flutter` run on a cold machine took ~5 min; later runs took under a minute.
+Flutter apps: `apps/customer-app`, `apps/provider-app`. The first `flutter` run on a cold machine took ~5 min; later runs took under a minute. Both apps gitignore `pubspec.lock`, so CI resolves packages fresh each run. Committing the lock files would make runs reproducible.
+
+Runners are in UTC while development happens in IST. API tests pin `TZ=Asia/Kolkata` in `vitest.config.ts`; the web tests pass in both zones (verified). Keep new date-dependent tests zone-independent or pin the zone the same way.
 
 Leave lint out of CI until ESLint is set up (add `eslint`, `typescript-eslint` and a flat config to the two web apps, then fix what it reports). Do not add it as an always-failing or `continue-on-error` step.
 
 ## Toolchain to pin
 
-- **Node 20 or later.** `apps/api/README.md` requires 20+; development runs on Node 24. There is no `engines` field.
-- **pnpm 10.34.5**, taken from `packageManager` in the root `package.json`. Use `corepack enable` or `pnpm/action-setup` without a `version` input, so the version is never set in two places.
-- **Flutter 3.44.1** (Dart 3.12.1). Pin it exactly: the apps depend on `intl ^0.20.2` and `lucide_icons_flutter ^4.0.5` because of this SDK, and older SDKs fail to resolve or compile.
+- **Node 24** in CI, matching development. `apps/api/README.md` requires 20+. There is no `engines` field.
+- **pnpm 10.34.5**, taken from `packageManager` in the root `package.json`. `pnpm/action-setup` runs without a `version` input, so the version is never set in two places.
+- **Flutter 3.44.1** (Dart 3.12.1), pinned exactly in the workflow: the apps depend on `intl ^0.20.2` and `lucide_icons_flutter ^4.0.5` because of this SDK, and older SDKs fail to resolve or compile. Bump the workflow and the memory of the local SDK together.
 - No database service. API tests run on PGlite, an embedded Postgres engine, in memory (`memory://`). Docker and Postgres are not needed.
 
 ## How the repo builds (what CI must respect)
@@ -43,19 +45,19 @@ Leave lint out of CI until ESLint is set up (add `eslint`, `typescript-eslint` a
 - Neither Flutter app has real `android/` or `ios/` projects (`flutter create` has not been run), so CI cannot build an APK, AAB or IPA yet. Add those jobs only after the platform folders are generated and committed.
 - Build output is `apps/admin-web/dist` and `apps/customer-web/dist`. Upload those as artifacts if a later job needs them.
 
-## Suggested pipeline shape
+## Pipeline shape (`workflows/ci.yml`)
 
-1. `web-and-api` (ubuntu): checkout, Node, pnpm with store cache, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm build`, then the production-bundle check below.
-2. `flutter` (ubuntu, matrix over the two apps): Flutter 3.44.1 with cache, `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test`, `flutter build bundle`.
-3. Trigger on pull requests and pushes to `main`. Use a `concurrency` group that cancels superseded runs on the same branch.
+1. `web-and-api` (ubuntu): checkout, pnpm, Node 24 with pnpm store cache, `pnpm install --frozen-lockfile`, `pnpm typecheck`, `pnpm test`, `pnpm build`, the production-bundle check below, then upload both `dist` folders as the `web-dist` artifact (kept 7 days).
+2. `flutter` (ubuntu, matrix over the two apps, `fail-fast: false`): Flutter 3.44.1 with cache, `flutter pub get`, `flutter analyze --no-fatal-infos`, `flutter test`, `flutter build bundle`.
+3. Triggers: pull requests, pushes to `main`, manual dispatch. The `concurrency` group cancels superseded pull-request runs; runs on `main` always finish.
 
-Also worth adding later:
+Worth adding later:
 - A job that runs the API tests against a real PostgreSQL service container. Row versioning and locking have only been tested on PGlite's single connection (`apps/api/README.md`, "Not verified"). This needs a way to point the test helper at `DATABASE_URL`, which does not exist yet.
 - `pnpm audit --audit-level high` and `flutter pub outdated`, as listed in `docs/06-testing.md` section 8.
 
 ## Production bundle check
 
-`docs/06-testing.md` requires that production builds contain no mock code. The mock is behind `import.meta.env.DEV`, so it is tree-shaken. Verified 2026-12-16: no JS file in `dist/assets` contains it. However, `public/mockServiceWorker.js` is copied into both `dist` folders. That file is harmless without the mock, but it should not ship. A CI check should fail if `dist/assets/*.js` mentions `mockCredentials` or `startMockWorker`. Remove the worker file either in the build script or in the deploy step.
+`docs/06-testing.md` requires that production builds contain no mock code. The mock is behind `import.meta.env.DEV`, so it is tree-shaken. The workflow fails if any file in `dist/assets/*.js` contains `Admin@123` or `[MSW]`. Those are string literals, which survive minification, and they appear only in the mock and in MSW itself. (Identifier names such as `mockCredentials` are minified away, so they are useless as markers.) `public/mockServiceWorker.js` is still copied into both `dist` folders. It is harmless without the mock, but it should not ship. Remove it in the build script or the deploy step.
 
 ## Secrets
 

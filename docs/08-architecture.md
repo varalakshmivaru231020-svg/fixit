@@ -604,7 +604,7 @@ Why this shape:
 | No map SDK | ETA text instead of a live map | - |
 | Mock permission mismatch | The API guards support tickets with `reviews:view` and the audit log with `roles:view`, matching the admin routes. The browser mock still uses different permissions | Align the mock |
 | Types duplicated between TypeScript and Dart | Contract drift is possible | Section 2 |
-| No end-to-end tests or CI pipeline | Regressions caught only by local runs | `06-testing.md` |
+| No end-to-end tests | CI (`.github/workflows/ci.yml`) runs typecheck, unit and integration tests, web builds and Flutter analyze/test/compile, but no browser or device flows | `06-testing.md` |
 | Legal copy is placeholder | Must be replaced before launch | D-24 |
 
 ### Suggested order of work
@@ -612,5 +612,5 @@ Why this shape:
 1. Run the web apps and then the mobile apps against `apps/api` and fix what surfaces.
 2. Decide the open items in `apps/api/README.md`, starting with unpaid-booking expiry and refunds.
 3. Integrate the payment gateway and push notifications behind the existing service interfaces.
-4. Add a CI pipeline running typecheck, analyze and all test suites.
+4. Extend CI with API tests against a real PostgreSQL service and, later, browser and device end-to-end flows.
 5. Consider generating Dart models from the TypeScript contract or an OpenAPI file to remove the hand-mirroring.
