@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@import "@fixit/design-tokens/theme.css";
+/* @fixit/ui does not export its CSS; import by workspace path (same as customer-web). */
+@import "../../../packages/ui/src/animations.css";
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));

@@ -1,0 +1,97 @@
+# Deployment: FixiT
+
+Instructions for deploying the FixiT apps and API, and for the runtime configuration and launch readiness they depend on. Put deployment files (Dockerfiles, host configs, infrastructure code, runbooks) in this folder. The CI pipeline is covered in `.github/CLAUDE.md`.
+
+## Current state (checked 2026-12-16)
+
+Nothing is deployed, and no hosting, database or provider has been chosen. These decisions are open in `docs/07-decisions-log.md`:
+
+| Decision | Topic | Recommendation in the log |
+|---|---|---|
+| D-01 | Database | Managed PostgreSQL |
+| D-03 | Hosting | SPAs on a CDN (Vercel, Netlify or CloudFront); API on a managed container service in an Indian region; object storage with signed URLs |
+| D-02 | Payment gateway | Razorpay |
+| D-04 | SMS / OTP | MSG91 or Kaleyra |
+
+Do not pick a provider, create cloud resources, or write provider-specific config until the user decides. Follow the recommendations above only once they are confirmed. When a decision is made, record it in `07-decisions-log.md` and update this file.
+
+## What gets deployed
+
+| Unit | Kind | Build | Output or run command |
+|---|---|---|---|
+| `apps/customer-web` | Static SPA | `pnpm --filter @fixit/customer-web build` | `apps/customer-web/dist` |
+| `apps/admin-web` | Static SPA | `pnpm --filter @fixit/admin-web build` | `apps/admin-web/dist` |
+| `apps/api` | Node service | none (runs TypeScript through `tsx`) | `pnpm --filter @fixit/api start` |
+| `apps/customer-app`, `apps/provider-app` | Mobile apps | not yet possible | see "Mobile apps" below |
+
+## Web apps (SPAs)
+
+- `VITE_*` variables are baked in at build time, so build once per environment. Set them in the build environment, not in a committed `.env` file.
+  - `VITE_USE_MOCK_API`: the mock only starts when `import.meta.env.DEV` is true, so production builds never run it. Set it to `false` anyway.
+  - `VITE_API_BASE_URL`: the default `/api/v1` expects the host to proxy `/api/*` to the API on the same origin. That avoids CORS. Otherwise, set an absolute URL and add the SPA's origin to the API's `CORS_ORIGINS`.
+- Rewrite every unknown path to `/index.html`. Both apps use client-side routing (react-router).
+- Caching: serve `assets/*` (hashed filenames) as `immutable` with a long max-age, and `index.html` as `no-cache`.
+- Do not ship `mockServiceWorker.js`. It is copied from `public/` into `dist/`. Delete it during the deploy, or change the build so it is not copied.
+- Enforce HTTPS, add HSTS, and set a CSP (`docs/06-testing.md` section 8).
+- Admin and customer are separate sites. Give the admin site its own hostname, and consider restricting access to it.
+
+## API (`apps/api`)
+
+**Process.** Run Node 20 or later from the repo root with the workspace installed. The API imports `@fixit/api-client` as TypeScript source, and `tsx` is a runtime dependency. `pnpm install --frozen-lockfile --filter @fixit/api...` installs only what the API needs. That command is untested. Test it in the first container build. `src/server.ts` handles `SIGTERM` and closes cleanly. It sets `TZ=Asia/Kolkata` unless `TZ` is already set, and slot days and "today" metrics depend on that.
+
+**Health.** `GET /health` returns `{ status: 'ok', database }`, or 503 when the database is unreachable. The route is not rate-limited. Use it for load balancer and container health checks.
+
+**Configuration.** Values come from the environment; `apps/api/.env.example` documents them. With `NODE_ENV=production`, the server **refuses to start** if `JWT_SECRET` is missing, is the development default, or is shorter than 32 characters; if `DATABASE_URL` is empty; if `OTP_MODE=fixed`; or if `SEED_ON_EMPTY=true`.
+
+| Variable | Production value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | Managed PostgreSQL URL (from the secret manager) |
+| `JWT_SECRET` | Random, at least 32 characters (from the secret manager) |
+| `OTP_MODE` | `sms` (see the launch blockers) |
+| `SEED_ON_EMPTY` | `false` |
+| `PAYMENT_GATEWAY` | `mock` is the only value implemented |
+| `CORS_ORIGINS` | The exact SPA origins, comma-separated |
+| `PUBLIC_URL` | The API's public base URL, used in signed file links |
+| `PORT`, `HOST` | Default `3000`, `0.0.0.0` |
+| `UPLOAD_DIR` | Default `./var/uploads`. Must be persistent storage until object storage is implemented |
+| `PG_POOL_MAX` | Default 10 connections. Size it against the database's connection limit |
+| `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS`, `LOG_LEVEL` | Defaults 60, 30, `info` |
+
+**Schema.** No migration tool exists. On startup the API creates tables and columns from `src/store/collections.ts`, and these changes are additive only. After a release that adds a projected column, run `pnpm --filter @fixit/api seed --reproject` once against that environment's database.
+
+**Run a single instance only.** Today several pieces assume one process:
+- Background jobs (job-request expiry, refund settlement, cleanup) run on in-process timers. Several instances would run them all at once. A worker or an advisory lock is needed first.
+- File storage is local disk, so a second instance or a container restart without a volume loses uploads.
+- Rate-limit counters are kept in memory, separately for each instance.
+
+**Rollback.** Schema changes are additive, so the previous build can run against a newer database. Take a database backup before each release anyway. Keep the previous SPA build so a web rollback is a pointer switch.
+
+## Launch blockers
+
+These must be resolved before real customers use it. Raise them with the user instead of working around them:
+
+- **No SMS provider.** With `OTP_MODE=sms` the OTP is written to the log, not sent, so customers and technicians cannot sign in (D-04).
+- **No first admin.** Without the seed, a production database has no admin account, and there is no bootstrap command. Do **not** use the demo seed for this. It creates `admin@fixit.in` / `Admin@123` and other publicly documented accounts. A bootstrap command that reads credentials from the environment is needed.
+- **No real payment gateway.** Only the mock exists, so online payment must stay off (pay after service only) until D-02 is decided and implemented.
+- Email, push notifications and object storage are stubs (`apps/api/src/services`).
+- The behaviour gaps listed under "Known limitations" in `apps/api/README.md`, especially unpaid-booking expiry (D-18) and refunds.
+- Placeholder legal copy (D-24) and support contact details in both mobile apps.
+- The web and mobile apps have never been run against the real API.
+
+## Mobile apps
+
+- Neither app has real `android/` or `ios/` projects. Run `flutter create --platforms=android,ios --org in.fixit --project-name <name> .` once in each app, then add the manifest and Info.plist entries described in each app's README. No store build is possible before that.
+- The API URL is a compile-time `--dart-define`, and the name differs between the apps:
+  - Customer app: `API_BASE_URL`. The default is the emulator loopback `http://10.0.2.2:3000/api/v1`, so a release build without it is broken.
+  - Technician app: `FIXIT_API_BASE_URL`, plus `FIXIT_SUPPORT_PHONE` and `FIXIT_SUPPORT_EMAIL`. The defaults (`https://api.fixit.in/api/v1`, `+918000000000`) are placeholders.
+- Signing keys and store credentials belong in the CI secret store, never in the repo.
+- Use staged rollouts (`docs/06-testing.md` section 9).
+
+## Rules for Claude
+
+- Deploying, creating or changing cloud resources, editing DNS, rotating secrets and running commands against a non-local database are outward-facing. Ask the user each time. An earlier approval does not carry over to the next deploy.
+- Never run `seed` (without `--reproject`) against a staging or production database. The seed CLI has no production guard. Run `--reproject` only with the user's approval.
+- Never commit secrets, `.env` files or generated credentials. Never print secret values in logs or replies.
+- Never weaken the production configuration checks in `apps/api/src/config.ts` to make a deploy start. Fix the configuration instead.
+- Keep this file current. When a decision is made or a blocker is fixed, update the tables above.

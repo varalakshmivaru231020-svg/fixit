@@ -1,0 +1,110 @@
+# FixiT API
+
+REST backend for the four FixiT clients. It implements the contract in `packages/api-client/src/endpoints.ts` under `/api/v1`.
+
+Stack: Node 20+, TypeScript, Fastify 5, PostgreSQL. No ORM. In development and tests it runs on PGlite, a real Postgres engine embedded in the process, so nothing has to be installed.
+
+## Run
+
+```bash
+pnpm install
+pnpm dev:api                         # http://localhost:3000/api/v1, health at /health
+pnpm --filter @fixit/api test
+pnpm --filter @fixit/api typecheck
+```
+
+On first start in development the database is empty, so the demo data is loaded automatically. It is the same data as the frontend mock.
+
+| Login | Value |
+|---|---|
+| Admin | `admin@fixit.in` / `Admin@123` (one account per role: `<role>@fixit.in`) |
+| Customer phone | `9876543210` |
+| Technician phone | `9876501234` |
+| OTP in `OTP_MODE=fixed` | `123456` |
+
+Local data lives in `apps/api/var/` (database in `var/pgdata`, uploads in `var/uploads`). Delete that folder to start again from the seed.
+
+## Point the apps at it
+
+- **Web apps:** set `VITE_USE_MOCK_API=false` in the app's `.env.development`. The Vite dev server proxies `/api` to `http://localhost:3000`.
+- **Customer app:** `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000/api/v1`
+- **Technician app:** `flutter run --dart-define=FIXIT_API_BASE_URL=http://10.0.2.2:3000/api/v1`
+
+`10.0.2.2` is the Android emulator's address for the host machine. Use the machine's LAN address for a physical phone.
+
+## Configuration
+
+See `.env.example`. The important ones:
+
+| Variable | Meaning |
+|---|---|
+| `DATABASE_URL` | PostgreSQL URL. Empty means embedded PGlite |
+| `JWT_SECRET` | Token signing secret, at least 32 characters. Required in production |
+| `OTP_MODE` | `fixed` (dev: OTP is always 123456) or `sms` |
+| `CORS_ORIGINS` | Allowed browser origins, comma-separated |
+| `PUBLIC_URL` | Public base URL used in file links |
+| `SEED_ON_EMPTY` | Load demo data into an empty database. Development only |
+
+With `NODE_ENV=production` the server refuses to start with a default secret, without `DATABASE_URL`, with `OTP_MODE=fixed`, or with `SEED_ON_EMPTY=true`.
+
+## How it is built
+
+`CONTRIBUTING.md` has the working conventions. In short:
+
+- **Storage.** Each aggregate (booking, order, technician, ...) is one row: the API-shaped document in `doc jsonb`, plus projected columns for everything filtered, sorted or constrained in SQL. `src/store/collections.ts` defines them. Tables and columns are created from those definitions at start-up; changes are additive.
+- **Unit of work.** Every request runs in one transaction. Handlers load documents, change them, and the store writes the differences at the end. Rows carry a version; a concurrent change makes the write fail and the request is retried.
+- **Rules.** Pricing, the booking state machine, ledger, payouts and stock live in `src/domain/`, ported from the frontend mock so both behave the same.
+- **Auth.** Access tokens are short-lived JWTs. Refresh tokens are random, stored hashed, rotated on use, and replaying an old one ends every session of that user. Admin passwords use scrypt. OTPs are stored hashed with attempt limits.
+- **Idempotency.** Requests with an `Idempotency-Key` header store their response and replay it for the same caller, method and path.
+- **Permissions.** Every admin route checks a `module:action` permission; data-changing admin actions write an audit log entry.
+- **Tests.** `test/helpers.ts` starts the real server on an in-memory database and calls it through the frontends' typed client, so tests also check the contract.
+
+## Provider status
+
+External providers sit behind interfaces in `src/services/`. The decisions are still open in `docs/07-decisions-log.md`.
+
+| Capability | Today | To go live |
+|---|---|---|
+| Payment gateway | Built-in test gateway with HMAC-signed payments | Implement `PaymentGateway` for the chosen provider, add its webhook |
+| SMS (OTP) | Logged, not sent | Implement `SmsProvider` |
+| Email | Logged, not sent | Implement `Mailer` |
+| Push notifications | Not sent; in-app notifications are stored | Implement `PushProvider` |
+| File storage | Local disk with signed, expiring links | Implement `FileStorage` for object storage |
+| Integration secrets | Only "set at" is recorded; values are discarded | Choose a secret manager |
+| Background jobs | In-process timers | Single worker or advisory lock when running several instances |
+| Admin MFA | TOTP verification is implemented; there is no enrolment endpoint in the contract | Add enrolment to the contract |
+
+## Known limitations
+
+These are behaviours carried over from the mock or left open on purpose. Each needs a product or engineering decision before launch.
+
+**Payments and money**
+
+- Unpaid prepaid bookings and orders never expire, so they hold slot capacity and stock (decision D-18).
+- A payment verified after its booking or order was cancelled is recorded as paid but is not refunded automatically.
+- Completing a prepaid booking marks it paid even if no payment was verified. This can happen for bookings an admin created or confirmed.
+- A partial refund marks the original payment as refunded.
+- The gateway order is created inside the request transaction. With a real provider a retried request can leave an unused gateway order.
+- Commission uses a fixed minimum platform fee; the per-rule `minPlatformFee` is ignored. Extra-work tax is fixed at 18%.
+- Shop coupons are not counted against usage limits when an order is placed.
+- Booking invoices and technician statements return placeholder links. Order invoices are generated as a simple PDF without tax lines.
+
+**Operations**
+
+- Slot capacity and technician distance are placeholder models, not based on real rosters or geography.
+- The technician start code is four digits with no attempt limit.
+- A job can be completed before a pay-after-service payment is collected.
+- Suspending a technician does not unassign their current jobs.
+- Job request expiry unassigns the technician but does not alert an admin or try the next candidate (decisions D-10, D-11).
+
+**Data and files**
+
+- Technician bank details store only a masked account number, so automated payouts are not possible yet.
+- Customers see the commission split on their own bookings, as in the mock.
+- Catalogue images and job photos use signed links valid for ten years. Replaced KYC files and generated exports are never deleted.
+- After adding a projected column to an existing database, run `pnpm --filter @fixit/api seed --reproject`.
+
+**Not verified**
+
+- Concurrency was tested only on the single-connection embedded engine. Row versioning and locks have not been exercised against a multi-connection PostgreSQL server.
+- The web and mobile apps have not been run against this API in a browser or on a device.

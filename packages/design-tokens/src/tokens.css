@@ -1,0 +1,196 @@
+/* FixiT Design Tokens - single source of truth for all web apps.
+   Layer 1: primitives. Layer 2: semantic aliases. Components consume semantic tokens only. */
+:root {
+  /* ---- Primitive: brand palette ---- */
+  --fx-navy-950: #0B1326;
+  --fx-navy-900: #0F172A;  /* Deep navy text / dark surfaces */
+  --fx-navy-800: #1E293B;
+  --fx-navy-700: #334155;
+  --fx-blue-900: #0A2A6B;  /* Deep Blue (primary) */
+  --fx-blue-800: #0E3A8F;
+  --fx-blue-700: #1446B8;
+  --fx-blue-600: #1D4ED8;  /* Primary hover */
+  --fx-blue-500: #2563EB;  /* Bright Blue (secondary / interactive) */
+  --fx-blue-400: #3B82F6;
+  --fx-blue-100: #DBEAFE;
+  --fx-blue-50:  #EFF6FF;
+  --fx-amber-600: #D97706;
+  --fx-amber-500: #F59E0B; /* Accent Yellow/Orange */
+  --fx-amber-400: #FBBF24;
+  --fx-amber-100: #FEF3C7;
+  --fx-amber-50:  #FFFBEB;
+  --fx-gray-900: #111827;
+  --fx-gray-700: #374151;
+  --fx-gray-600: #4B5563;  /* Muted text (7.5:1 on white) */
+  --fx-gray-500: #6B7280;  /* Placeholder (4.6:1 on white) */
+  --fx-gray-400: #9CA3AF;
+  --fx-gray-300: #D1D5DB;
+  --fx-gray-200: #E5E7EB;
+  --fx-gray-100: #F3F4F6;
+  --fx-gray-50:  #F9FAFB;
+  --fx-white: #FFFFFF;
+  --fx-green-700: #15803D;
+  --fx-green-600: #16A34A;
+  --fx-green-100: #DCFCE7;
+  --fx-red-700: #B91C1C;
+  --fx-red-600: #DC2626;
+  --fx-red-100: #FEE2E2;
+  --fx-orange-700: #C2410C;
+  --fx-orange-100: #FFEDD5;
+  --fx-purple-700: #6D28D9;
+  --fx-purple-100: #EDE9FE;
+  --fx-cyan-700: #0E7490;
+  --fx-cyan-100: #CFFAFE;
+
+  /* ---- Semantic: color ---- */
+  --color-primary: var(--fx-blue-900);
+  --color-primary-hover: var(--fx-blue-800);
+  --color-primary-active: var(--fx-navy-950);
+  --color-on-primary: var(--fx-white);
+  --color-secondary: var(--fx-blue-500);
+  --color-secondary-hover: var(--fx-blue-600);
+  --color-on-secondary: var(--fx-white);
+  --color-secondary-soft: var(--fx-blue-50);
+  --color-accent: var(--fx-amber-500);
+  --color-accent-hover: var(--fx-amber-600);
+  --color-on-accent: var(--fx-navy-900);
+  --color-accent-soft: var(--fx-amber-100);
+  --color-bg: var(--fx-gray-50);
+  --color-surface: var(--fx-white);
+  --color-surface-raised: var(--fx-white);
+  --color-surface-sunken: var(--fx-gray-100);
+  --color-surface-inverse: var(--fx-navy-900);
+  --color-on-inverse: var(--fx-gray-50);
+  --color-text: var(--fx-navy-900);
+  --color-text-muted: var(--fx-gray-600);
+  --color-text-subtle: var(--fx-gray-500);
+  --color-text-disabled: var(--fx-gray-400);
+  --color-link: var(--fx-blue-600);
+  --color-border: var(--fx-gray-200);
+  --color-border-strong: var(--fx-gray-300);
+  --color-ring: var(--fx-blue-500);
+  --color-success: var(--fx-green-600);
+  --color-success-text: var(--fx-green-700);
+  --color-success-soft: var(--fx-green-100);
+  --color-warning: var(--fx-amber-500);
+  --color-warning-text: var(--fx-orange-700);
+  --color-warning-soft: var(--fx-amber-100);
+  --color-danger: var(--fx-red-600);
+  --color-danger-hover: var(--fx-red-700);
+  --color-danger-text: var(--fx-red-700);
+  --color-danger-soft: var(--fx-red-100);
+  --color-info: var(--fx-blue-500);
+  --color-info-text: var(--fx-blue-700);
+  --color-info-soft: var(--fx-blue-100);
+  --color-overlay: rgb(15 23 42 / 0.55);
+
+  /* ---- Typography ---- */
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --text-xs: 0.75rem;   /* 12 - captions only, never body */
+  --text-sm: 0.875rem;  /* 14 */
+  --text-base: 1rem;    /* 16 */
+  --text-lg: 1.125rem;  /* 18 */
+  --text-xl: 1.25rem;   /* 20 */
+  --text-2xl: 1.5rem;   /* 24 */
+  --text-3xl: 1.875rem; /* 30 */
+  --text-4xl: 2.25rem;  /* 36 */
+  --text-5xl: 3rem;     /* 48 */
+  --leading-tight: 1.2;
+  --leading-snug: 1.35;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+  --tracking-tight: -0.02em;
+  --tracking-wide: 0.04em;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* ---- Spacing (4px base) ---- */
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+
+  /* ---- Radius ---- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --radius-full: 9999px;
+
+  /* ---- Elevation ---- */
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-sm: 0 1px 3px rgb(15 23 42 / 0.08), 0 1px 2px rgb(15 23 42 / 0.04);
+  --shadow-md: 0 4px 12px rgb(15 23 42 / 0.08), 0 2px 4px rgb(15 23 42 / 0.04);
+  --shadow-lg: 0 12px 32px rgb(15 23 42 / 0.12), 0 4px 8px rgb(15 23 42 / 0.05);
+  --shadow-xl: 0 24px 56px rgb(15 23 42 / 0.18);
+  --shadow-focus: 0 0 0 3px rgb(37 99 235 / 0.35);
+
+  /* ---- Motion ---- */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 280ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.3, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* ---- Layout ---- */
+  --container-max: 1280px;
+  --sidebar-width: 256px;
+  --sidebar-collapsed: 72px;
+  --topbar-height: 64px;
+  --touch-target: 44px;
+  --z-dropdown: 40;
+  --z-sticky: 50;
+  --z-drawer: 60;
+  --z-modal: 70;
+  --z-toast: 80;
+}
+
+[data-theme="dark"] {
+  --color-bg: var(--fx-navy-950);
+  --color-surface: var(--fx-navy-900);
+  --color-surface-raised: var(--fx-navy-800);
+  --color-surface-sunken: #0B1120;
+  --color-text: var(--fx-gray-50);
+  --color-text-muted: #B6C2D4;
+  --color-text-subtle: #8B9BB4;
+  --color-text-disabled: #5B6B85;
+  --color-border: #263247;
+  --color-border-strong: #334155;
+  --color-primary: var(--fx-blue-500);
+  --color-primary-hover: var(--fx-blue-400);
+  --color-secondary-soft: #14243F;
+  --color-accent-soft: #3A2A08;
+  --color-success-soft: #0C2A17;
+  --color-warning-soft: #3A2607;
+  --color-danger-soft: #3B1111;
+  --color-info-soft: #14243F;
+  --color-accent-text: #FCD34D;
+  --color-purple-text: #C4B5FD;
+  --color-purple-soft: #2A1B4F;
+  --color-link: #93C5FD;
+  --color-overlay: rgb(0 0 0 / 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}

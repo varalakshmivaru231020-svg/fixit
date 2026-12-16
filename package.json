@@ -1,0 +1,19 @@
+{
+  "name": "fixit-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "FixiT multi-service home booking platform - monorepo",
+  "packageManager": "pnpm@10.34.5",
+  "scripts": {
+    "dev:admin": "pnpm --filter @fixit/admin-web dev",
+    "dev:customer": "pnpm --filter @fixit/customer-web dev",
+    "dev:api": "pnpm --filter @fixit/api dev",
+    "build": "pnpm -r --filter './apps/**' build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}

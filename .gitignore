@@ -1,0 +1,15 @@
+node_modules
+dist
+build
+.env
+.env.*
+!.env.example
+!.env.development
+*.log
+.DS_Store
+coverage
+.dart_tool
+.flutter-plugins*
+.idea
+.vscode/*
+!.vscode/extensions.json
