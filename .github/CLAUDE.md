@@ -16,7 +16,7 @@ These are the checks a change must pass. Timings are from a local Windows run.
 |---|---|---|---|
 | Install | `pnpm install --frozen-lockfile` | passes | - |
 | Typecheck | `pnpm typecheck` (every workspace package) | passes | ~50 s |
-| Unit and integration tests | `pnpm test` (api 286, admin-web 46, customer-web 18). Each web app's `src/test/real-api.test.tsx` starts the real API as a child process (`@fixit/api/testing`), so these need the whole workspace installed, not just the web app | passes | ~100 s |
+| Unit and integration tests | `pnpm test` (api 297, admin-web 46, customer-web 18). Each web app's `src/test/real-api.test.tsx` starts the real API as a child process (`@fixit/api/testing`), so these need the whole workspace installed, not just the web app | passes | ~100 s |
 | Web build | `pnpm build` (tsc, then vite, for each app in `apps/`) | passes | ~25 s |
 | Lint | `pnpm lint` | **fails**: ESLint is not installed and there is no `eslint.config.*` | - |
 | Flutter analyze | `flutter analyze --no-fatal-infos` in each app | passes. Plain `flutter analyze` exits 1 on 6 (customer) and 4 (provider) info-level notes | ~5 s |

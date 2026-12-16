@@ -19,6 +19,8 @@ export interface Config {
   seedOnEmpty: boolean;
   /** Background jobs (timeouts, expiry). Off in tests so they are driven explicitly. */
   runJobs: boolean;
+  /** How long an unpaid prepaid booking or order holds its slot or stock before it is cancelled (decision D-18). */
+  unpaidHoldMinutes: number;
   logLevel: string;
 }
 
@@ -44,6 +46,7 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     uploadDir: e.UPLOAD_DIR ?? './var/uploads',
     seedOnEmpty: (e.SEED_ON_EMPTY ?? (env === 'development' ? 'true' : 'false')) === 'true',
     runJobs: env !== 'test',
+    unpaidHoldMinutes: Math.max(1, Number(e.UNPAID_HOLD_MINUTES ?? 30) || 30),
     logLevel: e.LOG_LEVEL ?? (env === 'test' ? 'silent' : 'info'),
     ...overrides,
   };

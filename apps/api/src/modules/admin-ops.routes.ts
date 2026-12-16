@@ -581,6 +581,10 @@ export const adminOpsRoutes: RouteDef[] = [
       t.kycStatus = 'SUSPENDED'; t.active = false; t.online = false;
       // A suspended technician must not keep working sessions.
       await revokeAllSessions(ctx.store, t.id);
+      // Their upcoming jobs go back to the dispatch queue. Jobs already under way (on the way, arrived, in progress) are left for an admin to handle.
+      for (const b of await ctx.store.bookings.find({ technicianId: t.id, status: ['TECHNICIAN_ASSIGNED', 'TECHNICIAN_ACCEPTED'] })) {
+        await unassignTechnician(ctx.store, b, adminActor(admin), 'Technician suspended');
+      }
       notify(ctx.store, t.id, { title: 'Account suspended', body: reason, type: 'SYSTEM' });
     } else if (action === 'REACTIVATE') {
       if (t.kycStatus !== 'SUSPENDED') conflict('INVALID_TRANSITION', `Only suspended technicians can be reactivated (current: ${t.kycStatus})`);

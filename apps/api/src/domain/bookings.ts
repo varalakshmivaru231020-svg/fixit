@@ -115,7 +115,8 @@ async function onCompleted(store: AppStore, b: Booking): Promise<void> {
   }
   b.commission = computeCommission(b.breakdown, await commissionRateFor(store, b), MIN_PLATFORM_FEE);
   b.invoiceUrl = `https://mock.fixit.in/invoices/${b.id}.pdf`;
-  if (b.paymentMethod !== 'PAY_AFTER_SERVICE') b.paymentStatus = 'PAID';
+  // Completion never invents a payment (the mock did). Prepaid bookings are PAID by verifyBookingPayment, pay-after-service
+  // ones by the technician's collect-payment or an admin's recorded payment; an unpaid completed booking stays visible as such.
   const tech = await technicianOf(store, b);
   if (tech) {
     tech.jobsCompleted += 1; tech.jobsThisMonth += 1; tech.currentLoad = Math.max(0, tech.currentLoad - 1);
@@ -191,7 +192,18 @@ export async function resolveSlot(store: AppStore, id: string | undefined, durat
 }
 
 /* ---------------- Coupons ---------------- */
-const couponUsageKey = (couponId: string, customerId: string) => `${couponId}:${customerId}`;
+export const couponUsageKey = (couponId: string, customerId: string) => `${couponId}:${customerId}`;
+
+/** Counts one redemption of `code` by `customer` (coupon total and per-customer usage). Shared by bookings and shop orders. */
+export async function recordCouponUse(store: AppStore, code: string, customerId: string): Promise<void> {
+  // Loaded through the store and mutated, so a concurrent redemption makes this request retry and re-check the limits.
+  const coupon = await store.coupons.findOne({ code: code.toUpperCase() });
+  if (!coupon) return;
+  coupon.usedCount += 1;
+  const k = couponUsageKey(coupon.id, customerId);
+  const usage = await store.couponUsage.get(k);
+  if (usage) usage.count += 1; else store.couponUsage.add({ count: 1 }, { id: k });
+}
 
 /** Evaluates a coupon code for these lines. null when no code was given. Reads only. */
 export async function couponFor(store: AppStore, code: string | null | undefined, customer: Customer | null, lines: PricedLine[], baseBreakdown: PriceBreakdown): Promise<CouponResult | null> {
@@ -264,16 +276,7 @@ export async function createBooking(store: AppStore, input: CreateBookingInput):
   addTimeline(booking, 'PENDING', actor);
   store.bookings.add(booking);
   store.checklists.add({ items: DEFAULT_CHECKLIST(lines[0]?.service as Service) }, { id });
-  if (breakdown.couponCode && breakdown.discount > 0) {
-    // Loaded through the store and mutated, so a concurrent redemption makes this request retry and re-check the limits.
-    const coupon = await store.coupons.findOne({ code: breakdown.couponCode.toUpperCase() });
-    if (coupon) {
-      coupon.usedCount += 1;
-      const k = couponUsageKey(coupon.id, customer.id);
-      const usage = await store.couponUsage.get(k);
-      if (usage) usage.count += 1; else store.couponUsage.add({ count: 1 }, { id: k });
-    }
-  }
+  if (breakdown.couponCode && breakdown.discount > 0) await recordCouponUse(store, breakdown.couponCode, customer.id);
   customer.bookingsCount += 1;
   // Pay-after-service bookings are confirmed immediately; prepaid ones confirm on payment verification.
   if (!prepaid) await confirmBooking(store, booking, SYSTEM_ACTOR);
@@ -316,6 +319,9 @@ export async function verifyBookingPayment(store: AppStore, gateway: PaymentGate
   const txn = await claimGatewayPayment(store, gateway, { bookingId: b.id }, b.breakdown.total, proof);
   b.paymentStatus = 'PAID';
   addTimeline(b, 'PAYMENT', actor, `${txn.method} payment of ${rupeesOf(txn.amount)} received`);
+  // The gateway captured money for a booking that no longer exists (cancelled by the customer, an admin or the
+  // unpaid-expiry job while the checkout was open): send it straight back rather than keep it.
+  if (b.status === 'CANCELLED') await refundBooking(store, b, txn.amount, 'Payment received after the booking was cancelled', 'GATEWAY', null, SYSTEM_ACTOR);
   return txn;
 }
 
@@ -555,10 +561,18 @@ export async function settleRefund(store: AppStore, txn: Transaction, gatewayRef
   txn.gatewayRef = gatewayRefundId;
   if (!txn.bookingId) return txn;
   const original = await capturedPayment(store, { bookingId: txn.bookingId });
-  if (original) original.status = 'REFUNDED';
+  // Only a refund that returns the whole payment marks the payment REFUNDED; a partial refund leaves it SUCCESS so the
+  // books still show money was kept. (This transaction is not flushed yet, so it is added to the settled ones by hand.)
+  const settledBefore = (await store.transactions.find({ type: 'REFUND', status: 'SUCCESS', bookingId: txn.bookingId })).filter((t) => t.id !== txn.id).reduce((s, t) => s + t.amount, 0);
+  const full = !original || settledBefore + txn.amount >= original.amount;
+  if (original && full) original.status = 'REFUNDED';
   const b = await store.bookings.get(txn.bookingId);
   if (!b) return txn;
-  if (b.status === 'REFUND_PENDING') { b.paymentStatus = 'REFUNDED'; await transition(store, b, 'REFUNDED', SYSTEM_ACTOR, 'Refund credited to original payment method'); }
+  if (b.status === 'REFUND_PENDING') {
+    // The contract has no partial-refund payment status: a partial refund leaves the booking PAID for the remainder.
+    b.paymentStatus = full ? 'REFUNDED' : 'PAID';
+    await transition(store, b, 'REFUNDED', SYSTEM_ACTOR, full ? 'Refund credited to original payment method' : `Partial refund of ${rupeesOf(txn.amount)} credited to original payment method`);
+  }
   notify(store, b.customer.id, { title: 'Refund processed', body: `${rupeesOf(txn.amount)} has been refunded for ${b.reference}.`, type: 'PAYMENT', link: `/bookings/${b.id}` });
   return txn;
 }

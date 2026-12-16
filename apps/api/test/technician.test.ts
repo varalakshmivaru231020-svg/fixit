@@ -427,6 +427,7 @@ describe('job lifecycle', () => {
     const profileBefore = await tech.technician.profile();
     const done = await tech.technician.updateStatus(job.id, 'COMPLETED');
     expect(done.status).toBe('COMPLETED');
+    // PAID because the UPI payment was collected while the job was in progress (above), not because completion marks it paid.
     expect(done.paymentStatus).toBe('PAID');
     expect(done.commission).toBeTruthy();
     const { platform, technician: share } = done.commission!;

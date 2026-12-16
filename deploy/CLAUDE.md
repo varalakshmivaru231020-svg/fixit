@@ -66,6 +66,7 @@ It creates the role definitions, default settings, FAQ copy and one SUPER_ADMIN 
 | `PORT`, `HOST` | Default `3000`, `0.0.0.0` |
 | `UPLOAD_DIR` | Default `./var/uploads`. Must be persistent storage until object storage is implemented |
 | `PG_POOL_MAX` | Default 10 connections. Size it against the database's connection limit |
+| `UNPAID_HOLD_MINUTES` | Default 30. How long an unpaid prepaid booking or order holds its slot or stock before the `unpaid-expiry` job cancels it (D-18) |
 | `ACCESS_TOKEN_MINUTES`, `REFRESH_TOKEN_DAYS`, `LOG_LEVEL` | Defaults 60, 30, `info` |
 
 **Schema.** No migration tool exists. On startup the API creates tables and columns from `src/store/collections.ts`, and these changes are additive only. After a release that adds a projected column, run `pnpm --filter @fixit/api seed --reproject` once against that environment's database.

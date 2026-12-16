@@ -63,6 +63,7 @@ See `.env.example`. The important ones:
 | `CORS_ORIGINS` | Allowed browser origins, comma-separated |
 | `PUBLIC_URL` | Public base URL used in file links |
 | `SEED_ON_EMPTY` | Load demo data into an empty database. Development only |
+| `UNPAID_HOLD_MINUTES` | Minutes an unpaid prepaid booking or order keeps its slot or stock before it is cancelled (default 30, decision D-18) |
 
 With `NODE_ENV=production` the server refuses to start with a default secret, without `DATABASE_URL`, with `OTP_MODE=fixed`, or with `SEED_ON_EMPTY=true`.
 
@@ -99,13 +100,11 @@ These are behaviours carried over from the mock or left open on purpose. Each ne
 
 **Payments and money**
 
-- Unpaid prepaid bookings and orders never expire, so they hold slot capacity and stock (decision D-18).
-- A payment verified after its booking or order was cancelled is recorded as paid but is not refunded automatically.
-- Completing a prepaid booking marks it paid even if no payment was verified. This can happen for bookings an admin created or confirmed.
-- A partial refund marks the original payment as refunded.
+- Unpaid prepaid bookings and orders are cancelled after `UNPAID_HOLD_MINUTES` (default 30) by the `unpaid-expiry` job, which releases the slot or stock and fails the open gateway attempt. D-18 recommends 15 to 30 minutes but is not signed off, so the value is configuration, not a constant. A payment that is still verified afterwards is refunded automatically.
+- A booking can be completed while unpaid (a prepaid payment that was never verified, or pay-after-service not yet collected). Completion never records a payment; the booking stays visibly unpaid and nothing chases it.
+- The contract has no partial-refund payment status. After a partial refund the booking status is REFUNDED and its payment status stays PAID for the amount kept; the original payment transaction stays SUCCESS until the whole amount has been refunded.
 - The gateway order is created inside the request transaction. With a real provider a retried request can leave an unused gateway order.
 - Commission uses a fixed minimum platform fee; the per-rule `minPlatformFee` is ignored. Extra-work tax is fixed at 18%.
-- Shop coupons are not counted against usage limits when an order is placed.
 - Booking invoices and technician statements return placeholder links. Order invoices are generated as a simple PDF without tax lines.
 
 **Operations**
@@ -113,7 +112,7 @@ These are behaviours carried over from the mock or left open on purpose. Each ne
 - Slot capacity and technician distance are placeholder models, not based on real rosters or geography.
 - The technician start code is four digits with no attempt limit.
 - A job can be completed before a pay-after-service payment is collected.
-- Suspending a technician does not unassign their current jobs.
+- Suspending a technician returns their assigned and accepted jobs to the dispatch queue (CONFIRMED, no technician). Jobs already on the way, arrived or in progress are left as they are for an admin to handle.
 - Job request expiry unassigns the technician but does not alert an admin or try the next candidate (decisions D-10, D-11).
 
 **Data and files**

@@ -9,10 +9,43 @@
  * Only types are imported from './index': index imports this file to register the jobs.
  */
 import type { Job, JobContext } from './index';
-import { expireJobRequest, settleRefund } from '../domain/bookings';
+import { cancelBooking, expireJobRequest, settleRefund, SYSTEM_ACTOR } from '../domain/bookings';
+import { cancelOrder } from '../domain/shop';
 import { ConcurrencyError, createStore } from '../store/store';
 
 const BATCH = 50;
+
+/**
+ * unpaid-expiry (decision D-18): a prepaid booking or order whose payment has not been verified within
+ * `unpaidHoldMinutes` is cancelled so its slot or stock is released. Its open gateway attempts are marked
+ * FAILED. A payment that still arrives afterwards is refunded by verifyBookingPayment / verifyOrderPayment.
+ */
+export const unpaidExpiry: Job = {
+  name: 'unpaid-expiry',
+  everySeconds: 60,
+  async run({ store, deps }: JobContext) {
+    const cutoff = Date.now() - deps.cfg.unpaidHoldMinutes * 60_000;
+    const reason = `Payment was not completed within ${deps.cfg.unpaidHoldMinutes} minutes`;
+    const stale = (createdAt: string) => new Date(createdAt).getTime() < cutoff;
+    const failAttempts = async (target: { bookingId: string } | { orderId: string }) => {
+      for (const t of await store.transactions.find({ type: 'PAYMENT', status: 'PENDING', ...target })) t.status = 'FAILED';
+    };
+
+    const bookings = (await store.bookings.find({ status: 'PENDING' }, { sort: 'createdAt:asc', limit: BATCH }))
+      .filter((b) => b.paymentMethod !== 'PAY_AFTER_SERVICE' && (b.paymentStatus === 'PENDING' || b.paymentStatus === 'FAILED') && stale(b.createdAt));
+    for (const b of bookings) {
+      await failAttempts({ bookingId: b.id });
+      await cancelBooking(store, b, SYSTEM_ACTOR, reason, { refund: false, byCustomer: false });
+    }
+
+    const orders = (await store.orders.find({ status: 'PLACED' }, { sort: 'createdAt:asc', limit: BATCH }))
+      .filter((o) => o.paymentMethod !== 'PAY_AFTER_SERVICE' && (o.paymentStatus === 'PENDING' || o.paymentStatus === 'FAILED') && stale(o.createdAt));
+    for (const o of orders) {
+      await failAttempts({ orderId: o.id });
+      await cancelOrder(store, o, reason, false, 'System');
+    }
+  },
+};
 
 export const jobRequestExpiry: Job = {
   name: 'job-request-expiry',
@@ -55,4 +88,4 @@ export const refundSettlement: Job = {
   },
 };
 
-export const bookingJobs: Job[] = [jobRequestExpiry, refundSettlement];
+export const bookingJobs: Job[] = [jobRequestExpiry, refundSettlement, unpaidExpiry];

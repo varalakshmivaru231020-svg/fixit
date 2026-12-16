@@ -11,6 +11,7 @@ import { uid } from '../http/util';
 import type { GatewayOrder, PaymentGateway } from '../services';
 import type { StockHistoryDoc } from '../store/collections';
 import type { AppStore } from '../store/store';
+import { recordCouponUse } from './bookings';
 import { capturedPayment, claimGatewayPayment, openGatewayPayment, type PaymentProof } from './payments';
 import { nextReference } from './references';
 
@@ -125,6 +126,8 @@ export async function checkout(store: AppStore, input: CheckoutInput, gateway: P
     subtotal: cart.subtotal, delivery: cart.delivery, discount: cart.discount, total: cart.total, createdAt: now, timeline: [{ status: 'PLACED', at: now }], invoiceUrl: null, trackingRef: null,
   };
   store.orders.add(order);
+  // Redemptions count against the coupon's limits, as they do for bookings.
+  if (cart.couponCode && cart.discount > 0) await recordCouponUse(store, cart.couponCode, customer.id);
   customer.ordersCount += 1;
   await store.shopCarts.put(customer.id, emptyShopCart());
   notify(store, customer.id, { title: 'Order placed', body: `${order.reference} has been placed. We will notify you when it ships.`, type: 'ORDER', link: `/shop/orders/${order.id}` });
@@ -141,6 +144,12 @@ export async function verifyOrderPayment(store: AppStore, gateway: PaymentGatewa
   const txn = await claimGatewayPayment(store, gateway, { orderId: order.id }, order.total, proof);
   order.paymentStatus = 'PAID';
   if (order.status === 'PLACED') await transitionOrder(store, order, 'CONFIRMED', 'Payment received');
+  else if (order.status === 'CANCELLED') {
+    // Money captured for an order that was cancelled while the checkout was open (customer, admin or unpaid-expiry): refund it.
+    store.transactions.add({ id: uid('txn'), orderId: order.id, reference: uid('rfnd'), customer: { id: order.customer.id, name: order.customer.name }, amount: txn.amount, method: order.paymentMethod, status: 'PENDING', gatewayRef: txn.gatewayRef ?? null, createdAt: new Date().toISOString(), type: 'REFUND' });
+    txn.status = 'REFUNDED';
+    await transitionOrder(store, order, 'REFUNDED', 'Payment received after cancellation; refund issued to original payment method');
+  }
   return txn;
 }
 
