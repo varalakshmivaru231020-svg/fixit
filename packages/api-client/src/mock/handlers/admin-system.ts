@@ -63,7 +63,7 @@ export const adminReviewHandlers = [
     return c;
   }),
   route('get', '/admin/support/tickets', (ctx) => {
-    requireAdmin(ctx, 'customers:view');
+    requireAdmin(ctx, 'reviews:view');
     let list = db.tickets;
     const status = ctx.query('status'); if (status) list = list.filter((t) => t.status === status);
     const priority = ctx.query('priority'); if (priority) list = list.filter((t) => t.priority === priority);
@@ -132,7 +132,7 @@ export const adminRoleHandlers = [
     return target;
   }),
   route('get', '/admin/audit-logs', (ctx) => {
-    requireAdmin(ctx, 'settings:view');
+    requireAdmin(ctx, 'roles:view');
     let list = db.auditLogs;
     const actorId = ctx.query('actorId'); if (actorId) list = list.filter((l) => l.actor.id === actorId);
     const entityType = ctx.query('entityType'); if (entityType) list = list.filter((l) => l.entityType === entityType);

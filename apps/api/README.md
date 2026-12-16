@@ -15,6 +15,8 @@ pnpm --filter @fixit/api typecheck
 
 On first start in development the database is empty, so the demo data is loaded automatically. It is the same data as the frontend mock.
 
+Other packages can start this API for their own tests with `import { spawnApi, DEMO } from '@fixit/api/testing'` (`testing/spawn.ts`): a child process on a random port with an in-memory database, the demo seed and the fixed OTP; `close()` stops it.
+
 Tests run on an in-memory PGlite by default. Set `TEST_DATABASE_URL=postgres://user:pass@host:5432/db` to run the same suite against a PostgreSQL server; each test file gets its own schema, dropped afterwards. CI does this on PostgreSQL 16 (job `api-postgres`).
 
 | Login | Value |
@@ -123,5 +125,5 @@ These are behaviours carried over from the mock or left open on purpose. Each ne
 
 **Not verified**
 
-- Concurrency was tested only on the single-connection embedded engine. Row versioning and locks have not been exercised against a multi-connection PostgreSQL server.
-- The web and mobile apps have not been run against this API in a browser or on a device.
+- The full suite runs against a multi-connection PostgreSQL 16 server in CI (job `api-postgres`, since 2026-12-16), but nothing has measured behaviour under real concurrent load. Row versioning and retries are exercised by tests, not by contention.
+- The web apps render their pages against this API in their own test suites (`apps/*-web/src/test/real-api.test.tsx`, using `@fixit/api/testing` to start the server as a child process), but nobody has yet used them against it in a browser. The mobile apps have not been run against it at all.

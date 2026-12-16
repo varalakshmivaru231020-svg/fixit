@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button, InlineAlert } from '@fixit/ui';
+import { HttpError } from '@fixit/api-client';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-store';
 import { errorMessage } from '@/lib/utils';
@@ -32,7 +33,11 @@ export default function LoginPage() {
       signIn(res.session, res.user);
       nav(next && next.startsWith('/') ? next : '/', { replace: true });
     },
-    onError: (e) => setServerError(errorMessage(e, 'Could not sign you in.')),
+    onError: (e, vars) => {
+      // The server answers 401 MFA_REQUIRED (not a 200 with mfaRequired) when the account has two-step verification.
+      if (e instanceof HttpError && e.body?.code === 'MFA_REQUIRED' && !vars.mfaCode) { setMfaFor({ email: vars.email, password: vars.password }); setServerError(null); return; }
+      setServerError(errorMessage(e, 'Could not sign you in.'));
+    },
   });
 
   return (

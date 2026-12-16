@@ -14,7 +14,8 @@ const shutdown = async (signal: string) => {
 process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
-await app.listen({ port: cfg.port, host: cfg.host });
-app.log.info(`FixiT API ready on ${cfg.publicUrl}/api/v1 (${built.db.kind}, ${cfg.env})`);
+const address = await app.listen({ port: cfg.port, host: cfg.host });
+// "listening on <address>" is parsed by testing/spawn.ts, which starts the API on a random port.
+app.log.info(`FixiT API listening on ${address}; public URL ${cfg.publicUrl}/api/v1 (${built.db.kind}, ${cfg.env})`);
 
 export {};

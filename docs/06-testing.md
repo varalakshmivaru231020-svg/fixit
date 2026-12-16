@@ -1,6 +1,6 @@
 # FixiT testing strategy
 
-Applies to `apps/admin-web`, `apps/customer-web` (Vitest + Testing Library, MSW mock from `@fixit/api-client/mock`) and the two Flutter apps (`flutter_test`, `integration_test`). The backend does not exist; all automated tests run against the mock, which implements the contract's status machines, idempotency and price calculation.
+Applies to `apps/admin-web`, `apps/customer-web` (Vitest + Testing Library, MSW mock from `@fixit/api-client/mock`), the two Flutter apps (`flutter_test`, `integration_test`) and `apps/api` (Vitest driving the real server through the typed client). Most web page tests run against the mock, which implements the contract's status machines, idempotency and price calculation. Each web app also has `src/test/real-api.test.tsx`, which starts the real API as a child process (`@fixit/api/testing`, in-memory PostgreSQL with the demo seed) and renders the main pages against it, so drift between the pages, the contract and the server fails CI.
 
 ## 1. Test pyramid and ownership
 

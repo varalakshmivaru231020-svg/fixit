@@ -16,14 +16,14 @@ These are the checks a change must pass. Timings are from a local Windows run.
 |---|---|---|---|
 | Install | `pnpm install --frozen-lockfile` | passes | - |
 | Typecheck | `pnpm typecheck` (every workspace package) | passes | ~50 s |
-| Unit and integration tests | `pnpm test` (api 279, admin-web 34, customer-web 13) | passes | ~80 s |
+| Unit and integration tests | `pnpm test` (api 286, admin-web 46, customer-web 18). Each web app's `src/test/real-api.test.tsx` starts the real API as a child process (`@fixit/api/testing`), so these need the whole workspace installed, not just the web app | passes | ~100 s |
 | Web build | `pnpm build` (tsc, then vite, for each app in `apps/`) | passes | ~25 s |
 | Lint | `pnpm lint` | **fails**: ESLint is not installed and there is no `eslint.config.*` | - |
 | Flutter analyze | `flutter analyze --no-fatal-infos` in each app | passes. Plain `flutter analyze` exits 1 on 6 (customer) and 4 (provider) info-level notes | ~5 s |
 | Flutter tests | `flutter test` in each app | passes | - |
 | Flutter compile | `flutter build bundle` in each app | passes | - |
-| API tests on PostgreSQL | `TEST_DATABASE_URL=postgres://... pnpm --filter @fixit/api test` | CI only (job `api-postgres`) | - |
-| API container | `docker build -f deploy/api.Dockerfile .`, then bootstrap, start and sign in | CI only (job `api-container`) | - |
+| API tests on PostgreSQL | `TEST_DATABASE_URL=postgres://... pnpm --filter @fixit/api test` | passes (CI only, job `api-postgres`; first green run 2026-12-16) | ~2 min |
+| API container | `docker build -f deploy/api.Dockerfile .`, then bootstrap, start and sign in | passes (CI only, job `api-container`; first green run 2026-12-16) | ~2 min |
 
 The test helper (`apps/api/test/helpers.ts`, `openTestDatabase`) gives each test file its own schema when `TEST_DATABASE_URL` is set, so the files still run in parallel on one server.
 

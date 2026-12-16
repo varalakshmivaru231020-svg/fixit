@@ -13,7 +13,8 @@ export class HttpError extends Error {
 }
 
 export interface HttpConfig {
-  baseUrl: string;
+  /** Base URL, or a function read on every request (lets tests and runtime config change it after start-up). */
+  baseUrl: string | (() => string);
   getAccessToken: () => string | null;
   /** Called on 401; return a new access token or null to sign out. */
   refresh?: () => Promise<string | null>;
@@ -28,7 +29,8 @@ export function createHttp(cfg: HttpConfig) {
   let refreshing: Promise<string | null> | null = null;
 
   async function request<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
-    const url = new URL(path.replace(/^\//, ''), cfg.baseUrl.endsWith('/') ? cfg.baseUrl : cfg.baseUrl + '/');
+    const base = typeof cfg.baseUrl === 'function' ? cfg.baseUrl() : cfg.baseUrl;
+    const url = new URL(path.replace(/^\//, ''), base.endsWith('/') ? base : base + '/');
     if (opts.query) for (const [k, v] of Object.entries(opts.query)) if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v));
     const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
     const token = cfg.getAccessToken();

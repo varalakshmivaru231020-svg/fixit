@@ -597,19 +597,18 @@ Why this shape:
 |---|---|---|
 | Backend not deployed | A container image (`deploy/api.Dockerfile`) and a first-start command (`pnpm --filter @fixit/api bootstrap`) exist and are exercised in CI, but no hosting or production database service has been chosen | D-01, D-03 |
 | Backend limitations | Carried-over mock behaviours around payments, slots and payouts | `apps/api/README.md` |
-| Apps not run against the API | Web and mobile clients are untested against the real server | - |
+| Mobile apps not run against the API | Both web apps now render their pages against the real server in `src/test/real-api.test.tsx` (the API runs as a child process via `@fixit/api/testing`). The Flutter apps have not been run against it | App READMEs |
 | No Android or iOS project folders | Mobile apps compile but have not run on a device | App READMEs |
 | Payment gateway not integrated | Online methods disabled; pay-after-service only | D-02 |
 | Push notifications not integrated | In-app notification list only | D-04 |
 | No map SDK | ETA text instead of a live map | - |
-| Mock permission mismatch | The API guards support tickets with `reviews:view` and the audit log with `roles:view`, matching the admin routes. The browser mock still uses different permissions | Align the mock |
 | Types duplicated between TypeScript and Dart | Contract drift is possible | Section 2 |
 | No end-to-end tests | CI (`.github/workflows/ci.yml`) runs typecheck, unit and integration tests, web builds and Flutter analyze/test/compile, but no browser or device flows | `06-testing.md` |
 | Legal copy is placeholder | Must be replaced before launch | D-24 |
 
 ### Suggested order of work
 
-1. Run the web apps and then the mobile apps against `apps/api` and fix what surfaces.
+1. Run the mobile apps against `apps/api` and fix what surfaces (the web apps are covered by their real-API tests).
 2. Decide the open items in `apps/api/README.md`, starting with unpaid-booking expiry and refunds.
 3. Integrate the payment gateway and push notifications behind the existing service interfaces.
 4. Add browser and device end-to-end flows to CI.

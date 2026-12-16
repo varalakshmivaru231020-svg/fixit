@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "FixiT REST API (/api/v1). Implements packages/api-client/src/endpoints.ts.",
+  "exports": {
+    "./testing": "./testing/spawn.ts"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
