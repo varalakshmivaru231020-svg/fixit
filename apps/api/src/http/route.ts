@@ -43,6 +43,8 @@ export interface Ctx {
   /** page, pageSize (1..200, default 20), sort, q from the query string. */
   listQuery(): ListInput;
   body<T = Record<string, unknown>>(): Promise<T>;
+  /** The JSON request body exactly as received (for webhook signature checks); empty for other content types. */
+  rawBody(): string;
   formData(): Promise<FormDataLike>;
   /** Override the success status code (default 200, or 204 when the handler returns undefined). */
   status(code: number): void;
@@ -136,6 +138,7 @@ async function run(deps: Deps, r: RouteDef, req: FastifyRequest, reply: FastifyR
             return { page, pageSize, sort: url.searchParams.get('sort') ?? undefined, q: url.searchParams.get('q')?.trim() || undefined };
           },
           body: async <T,>() => (req.body && typeof req.body === 'object' ? (structuredClone(req.body) as T) : ({} as T)),
+          rawBody: () => (req as FastifyRequest & { rawBody?: string }).rawBody ?? '',
           formData: async () => (form ??= await readMultipart(req, r.opts.maxFileBytes ?? 8 * 1024 * 1024)),
           status: (code) => { status = code; },
           afterCommit: (fn) => { hooks.push(fn); },

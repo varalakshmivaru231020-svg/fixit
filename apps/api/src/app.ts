@@ -64,8 +64,10 @@ export async function buildApp(opts: BuildOptions = {}): Promise<BuiltApp> {
   await app.register(multipart, { limits: { fileSize: 8 * 1024 * 1024, files: 5, fields: 20 } });
 
   // The typed client sends no body on some POSTs; accept an empty JSON body as {}.
-  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, body, done) => {
     const text = typeof body === 'string' ? body.trim() : '';
+    // Webhook signatures are computed over the exact bytes sent, so the raw text is kept alongside the parsed body.
+    (req as typeof req & { rawBody?: string }).rawBody = typeof body === 'string' ? body : '';
     if (!text) return done(null, {});
     try { done(null, JSON.parse(text)); }
     catch { const err = new Error('Request body is not valid JSON') as Error & { statusCode: number }; err.statusCode = 400; done(err); }

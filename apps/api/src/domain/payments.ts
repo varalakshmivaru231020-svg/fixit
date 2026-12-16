@@ -55,11 +55,22 @@ export async function claimGatewayPayment(store: AppStore, gateway: PaymentGatew
   if (!attempt) verificationFailed({ gatewayOrderId: ['Unknown or already used payment order'] });
   if (!gateway.verify({ gatewayOrderId, gatewayPaymentId, signature })) verificationFailed({ signature: ['Invalid signature'] });
   if (attempt.amount !== expectedAmount) fail(422, 'PAYMENT_VERIFICATION_FAILED', 'The amount payable changed after this payment was started. Please contact support.', { amount: ['Amount mismatch'] });
+  await markCaptured(store, attempt, gatewayPaymentId);
+  return attempt;
+}
+
+/** The open checkout attempt for a gateway order id, if any (used by webhooks, which carry no per-payment signature). */
+export function pendingAttempt(store: AppStore, gatewayOrderId: string): Promise<Transaction | undefined> {
+  return store.transactions.findOne({ gatewayRef: gatewayOrderId, type: 'PAYMENT', status: 'PENDING' });
+}
+
+/** Marks a checkout attempt as captured by the gateway and abandons the other open attempts of the same booking/order. */
+export async function markCaptured(store: AppStore, attempt: Transaction, gatewayPaymentId: string): Promise<Transaction> {
   attempt.status = 'SUCCESS';
   attempt.reference = gatewayPaymentId;
   attempt.gatewayRef = gatewayPaymentId;
-  // Other checkout attempts for the same booking/order were abandoned.
-  for (const other of await store.transactions.find({ type: 'PAYMENT', status: 'PENDING', ...target })) if (other.id !== attempt.id) other.status = 'FAILED';
+  const target = attempt.bookingId ? { bookingId: attempt.bookingId } : attempt.orderId ? { orderId: attempt.orderId } : null;
+  if (target) for (const other of await store.transactions.find({ type: 'PAYMENT', status: 'PENDING', ...target })) if (other.id !== attempt.id) other.status = 'FAILED';
   return attempt;
 }
 

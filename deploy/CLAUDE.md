@@ -58,9 +58,10 @@ It creates the role definitions, default settings, FAQ copy and one SUPER_ADMIN 
 | `NODE_ENV` | `production` |
 | `DATABASE_URL` | Managed PostgreSQL URL (from the secret manager) |
 | `JWT_SECRET` | Random, at least 32 characters (from the secret manager) |
-| `OTP_MODE` | `sms` (see the launch blockers) |
+| `OTP_MODE` | `sms` |
+| `SMS_PROVIDER`, `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` | `msg91` plus both values (from the secret store). The console provider is refused in production |
 | `SEED_ON_EMPTY` | `false` |
-| `PAYMENT_GATEWAY` | `mock` is the only value implemented |
+| `PAYMENT_GATEWAY` | `razorpay` with `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, or `disabled` (pay after service only). `mock` is refused |
 | `CORS_ORIGINS` | The exact SPA origins, comma-separated |
 | `PUBLIC_URL` | The API's public base URL, used in signed file links |
 | `PORT`, `HOST` | Default `3000`, `0.0.0.0` |
@@ -82,9 +83,8 @@ It creates the role definitions, default settings, FAQ copy and one SUPER_ADMIN 
 
 These must be resolved before real customers use it. Raise them with the user instead of working around them:
 
-- **No SMS provider.** With `OTP_MODE=sms` the OTP is written to the log, not sent, so customers and technicians cannot sign in (D-04).
+- **Providers are implemented but untested against live accounts.** `SMS_PROVIDER=msg91` (D-04) and `PAYMENT_GATEWAY=razorpay` (D-02) exist and are unit-tested against recorded request shapes. Before launch: run one OTP and one test-mode payment, refund and webhook delivery against the real accounts, and register the webhook URL `<PUBLIC_URL>/api/v1/webhooks/razorpay` with its secret in the Razorpay dashboard. Until the gateway is verified, run with `PAYMENT_GATEWAY=disabled` (pay after service only).
 - **Never use the demo seed for a real database.** It creates `admin@fixit.in` / `Admin@123` and other publicly documented accounts. Use the bootstrap command above (added 2026-12-16).
-- **No real payment gateway.** Only the mock exists, so online payment must stay off (pay after service only) until D-02 is decided and implemented.
 - Email, push notifications and object storage are stubs (`apps/api/src/services`).
 - The behaviour gaps listed under "Known limitations" in `apps/api/README.md`, especially unpaid-booking expiry (D-18) and refunds.
 - Placeholder legal copy (D-24) and support contact details in both mobile apps.

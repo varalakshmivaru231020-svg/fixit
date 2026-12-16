@@ -317,12 +317,19 @@ export function createBookingPayment(store: AppStore, gateway: PaymentGateway, b
  */
 export async function verifyBookingPayment(store: AppStore, gateway: PaymentGateway, b: Booking, proof: PaymentProof, actor: Actor = SYSTEM_ACTOR): Promise<Transaction> {
   const txn = await claimGatewayPayment(store, gateway, { bookingId: b.id }, b.breakdown.total, proof);
+  await onBookingPaid(store, b, txn, actor);
+  return txn;
+}
+
+/**
+ * A captured gateway payment for this booking (client verify or provider webhook): booking PAID. If the booking
+ * was cancelled while the checkout was open (customer, admin or unpaid-expiry) the money is refunded straight
+ * away rather than kept. Callers confirm the booking afterwards with confirmBooking().
+ */
+export async function onBookingPaid(store: AppStore, b: Booking, txn: Transaction, actor: Actor = SYSTEM_ACTOR): Promise<void> {
   b.paymentStatus = 'PAID';
   addTimeline(b, 'PAYMENT', actor, `${txn.method} payment of ${rupeesOf(txn.amount)} received`);
-  // The gateway captured money for a booking that no longer exists (cancelled by the customer, an admin or the
-  // unpaid-expiry job while the checkout was open): send it straight back rather than keep it.
   if (b.status === 'CANCELLED') await refundBooking(store, b, txn.amount, 'Payment received after the booking was cancelled', 'GATEWAY', null, SYSTEM_ACTOR);
-  return txn;
 }
 
 /* ---------------- Assignment ---------------- */

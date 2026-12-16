@@ -599,7 +599,7 @@ Why this shape:
 | Backend limitations | Carried-over mock behaviours around payments, slots and payouts | `apps/api/README.md` |
 | Mobile apps not run against the API | Both web apps now render their pages against the real server in `src/test/real-api.test.tsx` (the API runs as a child process via `@fixit/api/testing`). The Flutter apps have not been run against it | App READMEs |
 | No Android or iOS project folders | Mobile apps compile but have not run on a device | App READMEs |
-| Payment gateway not integrated | Online methods disabled; pay-after-service only | D-02 |
+| Payment gateway and SMS not verified live | Razorpay and MSG91 adapters exist behind `PAYMENT_GATEWAY` / `SMS_PROVIDER` and are tested against recorded request shapes only; the mobile apps still ship with online methods disabled until a live test-mode run | D-02, D-04 |
 | Push notifications not integrated | In-app notification list only | D-04 |
 | No map SDK | ETA text instead of a live map | - |
 | Types duplicated between TypeScript and Dart | Contract drift is possible | Section 2 |

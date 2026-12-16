@@ -12,7 +12,12 @@ export interface Config {
   refreshTokenDays: number;
   otpMode: 'fixed' | 'sms';
   fixedOtp: string;
-  paymentGateway: 'mock';
+  /** console logs OTPs (development); msg91 sends them (decision D-04). */
+  smsProvider: 'console' | 'msg91';
+  msg91: { authKey: string; templateId: string };
+  /** mock = test gateway (development); razorpay = real provider (decision D-02); disabled = online payment refused. */
+  paymentGateway: 'mock' | 'razorpay' | 'disabled';
+  razorpay: { keyId: string; keySecret: string; webhookSecret: string };
   corsOrigins: string[];
   publicUrl: string;
   uploadDir: string;
@@ -40,7 +45,10 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     refreshTokenDays: Number(e.REFRESH_TOKEN_DAYS ?? 30),
     otpMode: e.OTP_MODE === 'sms' ? 'sms' : 'fixed',
     fixedOtp: '123456',
-    paymentGateway: 'mock',
+    smsProvider: e.SMS_PROVIDER === 'msg91' ? 'msg91' : 'console',
+    msg91: { authKey: e.MSG91_AUTH_KEY ?? '', templateId: e.MSG91_OTP_TEMPLATE_ID ?? '' },
+    paymentGateway: e.PAYMENT_GATEWAY === 'razorpay' ? 'razorpay' : e.PAYMENT_GATEWAY === 'disabled' ? 'disabled' : 'mock',
+    razorpay: { keyId: e.RAZORPAY_KEY_ID ?? '', keySecret: e.RAZORPAY_KEY_SECRET ?? '', webhookSecret: e.RAZORPAY_WEBHOOK_SECRET ?? '' },
     corsOrigins: (e.CORS_ORIGINS ?? 'http://localhost:5173,http://localhost:5174').split(',').map((s) => s.trim()).filter(Boolean),
     publicUrl: (e.PUBLIC_URL ?? `http://localhost:${e.PORT ?? 3000}`).replace(/\/$/, ''),
     uploadDir: e.UPLOAD_DIR ?? './var/uploads',
@@ -56,6 +64,10 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     if (!cfg.databaseUrl) problems.push('DATABASE_URL must point at PostgreSQL');
     if (cfg.otpMode === 'fixed') problems.push('OTP_MODE=fixed is not allowed in production');
     if (cfg.seedOnEmpty) problems.push('SEED_ON_EMPTY must be false in production');
+    if (cfg.paymentGateway === 'mock') problems.push('PAYMENT_GATEWAY must be razorpay or disabled in production (mock accepts forged payments)');
+    if (cfg.paymentGateway === 'razorpay' && (!cfg.razorpay.keyId || !cfg.razorpay.keySecret || !cfg.razorpay.webhookSecret)) problems.push('PAYMENT_GATEWAY=razorpay needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET');
+    if (cfg.otpMode === 'sms' && cfg.smsProvider === 'console') problems.push('OTP_MODE=sms needs SMS_PROVIDER=msg91 (the console provider sends nothing, so nobody could sign in)');
+    if (cfg.smsProvider === 'msg91' && (!cfg.msg91.authKey || !cfg.msg91.templateId)) problems.push('SMS_PROVIDER=msg91 needs MSG91_AUTH_KEY and MSG91_OTP_TEMPLATE_ID');
     if (problems.length) throw new Error(`Invalid production configuration:\n- ${problems.join('\n- ')}`);
   }
   return cfg;

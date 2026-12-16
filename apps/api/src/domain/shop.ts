@@ -142,6 +142,12 @@ export function createOrderPayment(store: AppStore, gateway: PaymentGateway, ord
 /** Verifies the gateway signature for this order's payment, marks it PAID and confirms a PLACED order. Throws 422 PAYMENT_VERIFICATION_FAILED otherwise. */
 export async function verifyOrderPayment(store: AppStore, gateway: PaymentGateway, order: Order, proof: PaymentProof): Promise<Transaction> {
   const txn = await claimGatewayPayment(store, gateway, { orderId: order.id }, order.total, proof);
+  await onOrderPaid(store, order, txn);
+  return txn;
+}
+
+/** A captured gateway payment for this order (client verify or provider webhook): PAID and confirmed, or refunded when the order was cancelled meanwhile. */
+export async function onOrderPaid(store: AppStore, order: Order, txn: Transaction): Promise<void> {
   order.paymentStatus = 'PAID';
   if (order.status === 'PLACED') await transitionOrder(store, order, 'CONFIRMED', 'Payment received');
   else if (order.status === 'CANCELLED') {
@@ -150,7 +156,6 @@ export async function verifyOrderPayment(store: AppStore, gateway: PaymentGatewa
     txn.status = 'REFUNDED';
     await transitionOrder(store, order, 'REFUNDED', 'Payment received after cancellation; refund issued to original payment method');
   }
-  return txn;
 }
 
 /**

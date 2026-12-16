@@ -49,7 +49,7 @@ export const authRoutes: RouteDef[] = [
     const now = new Date();
     ctx.store.otpRequests.add({ id, phone: digits, audience, codeHash: otpHash(id, code), attempts: 0, createdAt: iso(now), expiresAt: iso(addMinutes(now, OTP_TTL_SECONDS / 60)), verified: false });
     if (ctx.cfg.otpMode === 'sms') {
-      ctx.afterCommit(() => ctx.services.sms.send(digits, `${code} is your FixiT verification code. It expires in 5 minutes. Do not share it with anyone.`));
+      ctx.afterCommit(() => ctx.services.sms.sendOtp(digits, code, OTP_TTL_SECONDS / 60));
     }
     return { requestId: id, resendAfterSeconds: OTP_RESEND_SECONDS, expiresInSeconds: OTP_TTL_SECONDS };
   }, { rateLimit: 20 }),

@@ -155,6 +155,12 @@ jobs:
       DATABASE_URL: postgres://fixit:fixit@localhost:5432/fixit
       JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-else-0123456789
       OTP_MODE: sms
+      # Production refuses the console SMS provider and the mock gateway; these placeholders satisfy the
+      # configuration check only. Nothing is sent: the smoke test signs in with a password, not an OTP.
+      SMS_PROVIDER: msg91
+      MSG91_AUTH_KEY: ci-placeholder
+      MSG91_OTP_TEMPLATE_ID: ci-placeholder
+      PAYMENT_GATEWAY: disabled
       CORS_ORIGINS: http://localhost:5174
       PUBLIC_URL: http://localhost:3000
       BOOTSTRAP_ADMIN_EMAIL: ops@example.com
@@ -167,12 +173,14 @@ jobs:
         run: >-
           docker run --rm --network host
           -e NODE_ENV=production -e DATABASE_URL -e JWT_SECRET -e OTP_MODE -e CORS_ORIGINS -e PUBLIC_URL
+          -e SMS_PROVIDER -e MSG91_AUTH_KEY -e MSG91_OTP_TEMPLATE_ID -e PAYMENT_GATEWAY
           -e BOOTSTRAP_ADMIN_EMAIL -e BOOTSTRAP_ADMIN_PASSWORD
           fixit-api node node_modules/tsx/dist/cli.mjs src/bootstrap-cli.ts
       - name: Start the API
         run: >-
           docker run -d --name api --network host
           -e NODE_ENV=production -e DATABASE_URL -e JWT_SECRET -e OTP_MODE -e CORS_ORIGINS -e PUBLIC_URL
+          -e SMS_PROVIDER -e MSG91_AUTH_KEY -e MSG91_OTP_TEMPLATE_ID -e PAYMENT_GATEWAY
           fixit-api
       - name: Health and admin sign-in
         run: |
@@ -191,6 +199,7 @@ jobs:
         run: |
           if docker run --rm --network host \
                -e NODE_ENV=production -e DATABASE_URL -e JWT_SECRET -e OTP_MODE -e CORS_ORIGINS -e PUBLIC_URL \
+               -e SMS_PROVIDER -e MSG91_AUTH_KEY -e MSG91_OTP_TEMPLATE_ID -e PAYMENT_GATEWAY \
                -e BOOTSTRAP_ADMIN_EMAIL -e BOOTSTRAP_ADMIN_PASSWORD \
                fixit-api node node_modules/tsx/dist/cli.mjs src/bootstrap-cli.ts; then
             echo "::error::Second bootstrap should have failed"; exit 1

@@ -11,8 +11,10 @@ import { adminCatalogueRoutes } from './admin-catalogue.routes';
 import { adminFinanceRoutes } from './admin-finance.routes';
 import { adminSystemRoutes } from './admin-system.routes';
 import { adminShopRoutes } from './admin-shop.routes';
+import { webhookRoutes } from './webhooks.routes';
 
 export const routes: RouteDef[] = [
+  ...webhookRoutes,
   ...authRoutes,
   ...catalogueRoutes,
   ...customerRoutes,

@@ -60,12 +60,16 @@ See `.env.example`. The important ones:
 | `DATABASE_URL` | PostgreSQL URL. Empty means embedded PGlite |
 | `JWT_SECRET` | Token signing secret, at least 32 characters. Required in production |
 | `OTP_MODE` | `fixed` (dev: OTP is always 123456) or `sms` |
+| `SMS_PROVIDER`, `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` | `console` or `msg91`; production with `OTP_MODE=sms` requires `msg91` and both keys |
+| `PAYMENT_GATEWAY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | `mock`, `razorpay` or `disabled`; production refuses `mock` and requires all three keys for `razorpay` |
 | `CORS_ORIGINS` | Allowed browser origins, comma-separated |
 | `PUBLIC_URL` | Public base URL used in file links |
 | `SEED_ON_EMPTY` | Load demo data into an empty database. Development only |
 | `UNPAID_HOLD_MINUTES` | Minutes an unpaid prepaid booking or order keeps its slot or stock before it is cancelled (default 30, decision D-18) |
 
-With `NODE_ENV=production` the server refuses to start with a default secret, without `DATABASE_URL`, with `OTP_MODE=fixed`, or with `SEED_ON_EMPTY=true`.
+With `NODE_ENV=production` the server refuses to start with a default secret, without `DATABASE_URL`, with `OTP_MODE=fixed`, with `SEED_ON_EMPTY=true`, with the mock gateway, with the console SMS provider, or with a provider whose keys are missing.
+
+Refunds through Razorpay are created with `speed: normal` and settled in our books as soon as Razorpay accepts them; the later `refund.processed` webhook then finds nothing pending. A refund Razorpay rejects stays PENDING and is retried by the `refund-settlement` job.
 
 ## How it is built
 
@@ -85,8 +89,8 @@ External providers sit behind interfaces in `src/services/`. The decisions are s
 
 | Capability | Today | To go live |
 |---|---|---|
-| Payment gateway | Built-in test gateway with HMAC-signed payments | Implement `PaymentGateway` for the chosen provider, add its webhook |
-| SMS (OTP) | Logged, not sent | Implement `SmsProvider` |
+| Payment gateway | `PAYMENT_GATEWAY=mock` (development), `razorpay` (Orders, Refunds with `X-Refund-Idempotency`, webhook at `POST /api/v1/webhooks/razorpay`) or `disabled` (online payment refused with 503). The Razorpay adapter is tested against recorded request and response shapes, not yet against a live account | Set the Razorpay keys and webhook secret, point the dashboard webhook (events `payment.captured`, `refund.processed`) at the public URL, run one test-mode payment end to end |
+| SMS (OTP) | `SMS_PROVIDER=console` (OTP logged) or `msg91` (OTP API v5 with a DLT template; the server generates the code and sends it as `OTP`). Tested against recorded shapes only | Set `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID`, send one real OTP; if MSG91's current API expects a different field for the code, adjust `Msg91Sms` |
 | Email | Logged, not sent | Implement `Mailer` |
 | Push notifications | Not sent; in-app notifications are stored | Implement `PushProvider` |
 | File storage | Local disk with signed, expiring links | Implement `FileStorage` for object storage |
