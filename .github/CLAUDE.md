@@ -4,7 +4,7 @@ Instructions for working on the pipeline: `.github/workflows/`, anything else un
 
 ## Current state (checked 2026-12-16)
 
-- **No pipeline exists.** `.github/workflows/` is empty and the repository has no commits or remote yet. `docs/08-architecture.md` section 12 lists "no CI pipeline" as a known gap.
+- **No pipeline exists.** `.github/workflows/` is empty. The repository is on GitHub at `varalakshmivaru231020-svg/fixit`, default branch `main`. `docs/08-architecture.md` section 12 lists "no CI pipeline" as a known gap.
 - **Nothing is deployed.** Hosting (D-03) and the production database (D-01) are still open in `docs/07-decisions-log.md`, so CD has no target. Do not add deploy jobs until the user has chosen these.
 - These folders assume GitHub Actions. If the repository ends up on another host, move this file next to that host's pipeline config.
 
